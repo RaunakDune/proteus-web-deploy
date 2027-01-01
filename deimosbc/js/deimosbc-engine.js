@@ -1,16 +1,13 @@
 /* DEIMOSBC engine: browser port of github.com/RaunakDune/deimosbc-implementation.
-   Works in local metres on the same network objects as the Proteus engine
-   ({ nodes, edges, adj, bbox, proj }). One tick is one second. */
+   Needs js/network.js and ledger.js. Works in local metres; one tick is one second.
+   Left out of the port: signatures (Ed25519), relaying through other volunteers,
+   on-site registration, requesters and crashing processors. */
 const Deimos = (() => {
   "use strict";
 
-  /* ------------------------------------------------------------ utilities */
-  function rng(seed) {
-    let a = seed >>> 0;
-    return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  }
-  function gauss(r) { let u = 0; while (u === 0) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); }
+  const { rng, gauss } = Roads, { sha256 } = Ledger;
+
+  /* ------------------------------------------------------------- geometry */
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const bearing = (a, b) => ((Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI) + 360) % 360;
   const angleDiff = (h1, h2) => { const d = Math.abs(h1 - h2) % 360; return d > 180 ? 360 - d : d; };
@@ -23,67 +20,6 @@ const Deimos = (() => {
   }
   const psd = (p, a, b) => dist(p, project(p, a, b)[1]);
 
-  /* --------------------------------------------------------------- SHA-256 */
-  const K = new Uint32Array([
-    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
-    0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
-    0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
-    0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]);
-  const W = new Uint32Array(64);
-  function sha256(str) {
-    const msg = new TextEncoder().encode(str), len = msg.length, nb = ((len + 9 + 63) >> 6) << 6, buf = new Uint8Array(nb);
-    buf.set(msg); buf[len] = 0x80;
-    const bits = len * 8, dv = new DataView(buf.buffer);
-    dv.setUint32(nb - 4, bits >>> 0); dv.setUint32(nb - 8, Math.floor(bits / 4294967296));
-    let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a, h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
-    for (let o = 0; o < nb; o += 64) {
-      for (let i = 0; i < 16; i++) W[i] = dv.getUint32(o + i * 4);
-      for (let i = 16; i < 64; i++) {
-        const a = W[i - 15], b = W[i - 2];
-        const s0 = ((a >>> 7) | (a << 25)) ^ ((a >>> 18) | (a << 14)) ^ (a >>> 3);
-        const s1 = ((b >>> 17) | (b << 15)) ^ ((b >>> 19) | (b << 13)) ^ (b >>> 10);
-        W[i] = (W[i - 16] + s0 + W[i - 7] + s1) | 0;
-      }
-      let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
-      for (let i = 0; i < 64; i++) {
-        const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
-        const t1 = (h + S1 + ((e & f) ^ (~e & g)) + K[i] + W[i]) | 0;
-        const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
-        const t2 = (S0 + ((a & b) ^ (a & c) ^ (b & c))) | 0;
-        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
-      }
-      h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0;
-      h4 = (h4 + e) | 0; h5 = (h5 + f) | 0; h6 = (h6 + g) | 0; h7 = (h7 + h) | 0;
-    }
-    return [h0, h1, h2, h3, h4, h5, h6, h7].map((x) => (x >>> 0).toString(16).padStart(8, "0")).join("");
-  }
-
-  /* -------------------------------------------------------- hurricane damage */
-  // Flood zones grow from random centres until they cover ~80% of the target
-  // length; scattered debris blocks the rest.
-  function floodDamage(net, pct, seed) {
-    const r = rng(seed), [x0, y0, x1, y1] = net.bbox, Wd = x1 - x0, Hd = y1 - y0;
-    const target = net.length * pct / 100, blocked = new Set(), floods = [];
-    if (pct <= 0) return { blocked, floods };
-    const mid = net.edges.map((e) => { const a = net.nodes[e.a], b = net.nodes[e.b]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; });
-    const nz = Math.max(1, Math.round(1 + pct / 12));
-    for (let i = 0; i < nz; i++) floods.push({ x: x0 + (0.15 + 0.7 * r()) * Wd, y: y0 + (0.15 + 0.7 * r()) * Hd, k: 0.6 + 0.8 * r(), r: 0 });
-    let len = 0;
-    for (let rad = 10; len < 0.8 * target && rad < 2 * Math.max(Wd, Hd); rad += 10) {
-      for (const z of floods) z.r = rad * z.k;
-      for (let i = 0; i < mid.length; i++) {
-        if (blocked.has(i)) continue;
-        if (floods.some((z) => dist(mid[i], [z.x, z.y]) <= z.r)) { blocked.add(i); len += net.edges[i].len; }
-      }
-    }
-    const idx = net.edges.map((_, i) => i);
-    for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
-    for (const i of idx) { if (len >= target) break; if (!blocked.has(i)) { blocked.add(i); len += net.edges[i].len; } }
-    return { blocked, floods: floods.map(({ x, y, r }) => ({ x, y, r })) };
-  }
-
   /* ------------------------------------------------- Data Summarization: map */
   // Port of deimosbc/mapping/graph.py: anchored vertices, per-trace edge
   // support, local maps by task cell, grid spatial index.
@@ -91,6 +27,7 @@ const Deimos = (() => {
     constructor(cell, cellOf) {
       this.cs = cell; this.cellOf = cellOf; this.V = new Map(); this.adj = new Map(); this.E = new Map();
       this.hz = new Map(); this.vg = new Map(); this.eg = new Map(); this.next = 1; this.hist = []; this.now = 0;
+      this.cellLen = new Map(); this.dirty = new Set(); this.hazHist = [];
     }
     static key(u, v) { return u < v ? u + "," + v : v + "," + u; }
     gk(x, y) { return Math.floor(x / this.cs) + "," + Math.floor(y / this.cs); }
@@ -124,12 +61,14 @@ const Deimos = (() => {
       this.hist.push({ a, b, born: this.now, died: Infinity });
       this.E.set(k, e); this.adj.get(u).add(v); this.adj.get(v).add(u);
       for (const c of this.edgeCells(a, b)) { if (!this.eg.has(c)) this.eg.set(c, new Set()); this.eg.get(c).add(k); }
+      this.cellLen.set(e.cell, (this.cellLen.get(e.cell) || 0) + dist(a, b)); this.dirty.add(e.cell);
       return e;
     }
     dropEdge(k) {
       const e = this.E.get(k), [a, b] = this.ends(k);
       for (const c of this.edgeCells(a, b)) { const s = this.eg.get(c); if (s) s.delete(k); }
       this.hist[e.hid].died = this.now;
+      this.cellLen.set(e.cell, this.cellLen.get(e.cell) - dist(a, b)); this.dirty.add(e.cell);
       this.E.delete(k); this.adj.get(e.u).delete(e.v); this.adj.get(e.v).delete(e.u);
     }
     addSupport(u, v, tid, col) {
@@ -163,8 +102,14 @@ const Deimos = (() => {
       let removed = 0;
       for (const [k, e] of [...this.E]) if (e.support.has(tid)) { e.support.delete(tid); if (!e.support.size) { removed += this.elen(k); this.dropEdge(k); } }
       for (const [id, v] of [...this.V]) { v.traces.delete(tid); if (!this.adj.get(id).size) this.removeVertex(id); }
+      for (const h of this.hz.get(tid) || []) this.hazHist[h.hid].died = this.now;
       this.hz.delete(tid);
       return removed;
+    }
+    addHazard(tid, col, h) {
+      if (!this.hz.has(tid)) this.hz.set(tid, []);
+      this.hz.get(tid).push({ x: h.x, y: h.y, heading: h.heading, trace: tid, col, overruled: new Set(h.overruled), hid: this.hazHist.length });
+      this.hazHist.push({ x: h.x, y: h.y, born: this.now, died: Infinity });
     }
     collectors(e) { return new Set(e.support.values()).size; }
     snapshot(minSupport) {
@@ -184,7 +129,7 @@ const Deimos = (() => {
   function makeMerger(p) {
     const r = p.mergeRadius, maxDev = p.maxAngleDev, minRun = p.conflictRun, hr = p.hazardRadius;
     function findConflicts(g, pts, hazards, tid) {
-      const rep = { geo: new Set(), haz: new Set(), trav: new Set() }, run = new Map();
+      const rep = { geo: new Set(), haz: new Set(), trav: new Set(), hazHit: new Set(), repHit: [] }, run = new Map();
       for (let i = 0; i + 1 < pts.length; i++) {
         const a = pts[i], b = pts[i + 1], sl = dist(a, b); if (!sl) continue;
         const h = bearing(a, b), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -201,13 +146,17 @@ const Deimos = (() => {
         for (const hz of g.hazardsNear(mid, hr + sl / 2)) {
           if (hz.trace === tid) continue;
           if (hz.heading != null && lineDiff(hz.heading, h) > maxDev) continue;
-          if (psd([hz.x, hz.y], a, b) <= hr) rep.haz.add(hz.trace);
+          if (psd([hz.x, hz.y], a, b) <= hr) { rep.haz.add(hz.trace); rep.hazHit.add(hz); }
         }
       }
-      for (const hz of hazards) for (const [, k] of g.edgesNear([hz.x, hz.y], hr)) {
-        const [ea, eb] = g.ends(k);
-        if (hz.heading != null && lineDiff(hz.heading, bearing(ea, eb)) > maxDev) continue;
-        for (const t of g.E.get(k).support.keys()) if (t !== tid) rep.trav.add(t);
+      for (const hz of hazards) {
+        let hit = false;
+        for (const [, k] of g.edgesNear([hz.x, hz.y], hr)) {
+          const [ea, eb] = g.ends(k);
+          if (hz.heading != null && lineDiff(hz.heading, bearing(ea, eb)) > maxDev) continue;
+          for (const t of g.E.get(k).support.keys()) if (t !== tid) { rep.trav.add(t); hit = true; }
+        }
+        if (hit) rep.repHit.push(hz);
       }
       rep.any = rep.geo.size + rep.haz.size + rep.trav.size > 0;
       return rep;
@@ -233,11 +182,10 @@ const Deimos = (() => {
         if (path && path.length > 2) { for (let i = 0; i + 1 < path.length; i++) res.matched += g.addSupport(path[i], path[i + 1], tid, col)[1]; return; }
       }
       const [isNew, len] = g.addSupport(u, v, tid, col);
-      if (isNew) { res.added += len; const c = g.E.get(MapGraph.key(u, v)).cell; res.byCell.set(c, (res.byCell.get(c) || 0) + len); }
-      else res.matched += len;
+      if (isNew) res.added += len; else res.matched += len;
     }
     function integrate(g, pts, hazards, tid, col) {
-      const res = { added: 0, matched: 0, byCell: new Map(), path: [] }, created = new Set(), along = [];
+      const res = { added: 0, matched: 0, path: [] }, created = new Set(), along = [];
       let cum = 0;
       for (let i = 0; i < pts.length; i++) {
         if (i) cum += dist(pts[i - 1], pts[i]);
@@ -248,7 +196,7 @@ const Deimos = (() => {
         if (res.path.length) connect(g, res.path[res.path.length - 1], vid, tid, col, res);
         res.path.push(vid); along.push(cum);
       }
-      for (const hz of hazards) { if (!g.hz.has(tid)) g.hz.set(tid, []); g.hz.get(tid).push({ x: hz.x, y: hz.y, heading: hz.heading, trace: tid, col }); }
+      for (const hz of hazards) g.addHazard(tid, col, hz);
       for (const id of created) if (g.V.has(id) && !g.adj.get(id).size) g.removeVertex(id);
       return res;
     }
@@ -266,21 +214,25 @@ const Deimos = (() => {
     near(p, tol) { for (const k of this.cells(p[0], p[1], p[0], p[1], tol)) { const l = this.g.get(k); if (!l) continue;
       for (const i of l) { const s = this.segs[i]; if (psd(p, [s[0], s[1]], [s[2], s[3]]) <= tol) return true; } } return false; }
   }
-  function samples(a, b, step) { const L = dist(a, b), n = Math.max(1, Math.round(L / step)), out = [];
-    for (let i = 0; i <= n; i++) out.push([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); return out; }
+  // Share of the total length of segs within tol of the index. Each segment is cut into
+  // equal pieces of at most 5 m; `clear` metres at each end are left out.
+  function share(segs, index, tol, clear = 0) {
+    let hit = 0, all = 0;
+    for (const s of segs) {
+      const L = Math.hypot(s[2] - s[0], s[3] - s[1]), len = L - 2 * clear; if (len <= 0) continue;
+      const n = Math.max(1, Math.ceil(len / 5)); let h = 0;
+      for (let i = 0; i < n; i++) { const t = (clear + len * (i + 0.5) / n) / L; h += index.near([s[0] + t * (s[2] - s[0]), s[1] + t * (s[3] - s[1])], tol); }
+      hit += len * h / n; all += len;
+    }
+    return all ? hit / all : 0;
+  }
   function evaluate(segs, net, blocked, tol = 15) {
     const open = [], blk = [];
     net.edges.forEach((e, i) => { const a = net.nodes[e.a], b = net.nodes[e.b]; (blocked.has(i) ? blk : open).push([a[0], a[1], b[0], b[1]]); });
     const mi = new SegIndex(segs), oi = new SegIndex(open);
-    let rh = 0, rt = 0, ph = 0, pt = 0, ch = 0, ct = 0;
-    for (const s of open) for (const p of samples([s[0], s[1]], [s[2], s[3]], 5)) { rt++; rh += mi.near(p, tol); }
-    for (const s of segs) for (const p of samples([s[0], s[1]], [s[2], s[3]], 5)) { pt++; ph += oi.near(p, tol); }
-    for (const s of blk) { const a = [s[0], s[1]], b = [s[2], s[3]];
-      for (const p of samples(a, b, 5)) { if (dist(p, a) <= 25 || dist(p, b) <= 25) continue; ct++; ch += mi.near(p, tol); } }
     // released segments that sit on blocked streets (drawn as "false passable")
     const bi = new SegIndex(blk), falseSeg = segs.map((s) => { const m = [(s[0] + s[2]) / 2, (s[1] + s[3]) / 2]; return bi.near(m, 8) && !oi.near(m, 12); });
-    return { recall: rt ? rh / rt : 0, precision: pt ? ph / pt : 0, contamination: ct ? ch / ct : 0, falseSeg,
-      mappedLength: segs.reduce((s, q) => s + Math.hypot(q[2] - q[0], q[3] - q[1]), 0) };
+    return { recall: share(open, mi, tol), precision: share(segs, oi, tol), contamination: share(blk, mi, tol, 25), falseSeg };
   }
 
   /* ----------------------------------------------------- volunteer movement */
@@ -324,7 +276,7 @@ const Deimos = (() => {
     goTo(p, comp) { return this.plan(this.nearest(p, comp)); }
     explore(rect, comp) {
       const [x0, y0, x1, y1] = rect, m = 30, inside = comp.filter((i) => { const q = this.net.nodes[i]; return q[0] >= x0 - m && q[0] <= x1 + m && q[1] >= y0 - m && q[1] <= y1 + m; });
-      if (!inside.length) return this.goTo([(x0 + x1) / 2, (y0 + y1) / 2], comp);
+      if (!inside.length) return null;                 // no open street leads into this cell
       const w = inside.map((n) => 1 + 4 * this.net.adj[n].filter(([, e]) => !this.bl.has(e) && !this.visited.has(e)).length);
       let tot = w.reduce((s, x) => s + x, 0), pick = this.r() * tot, k = 0;
       while (pick > w[k]) { pick -= w[k]; k++; }
@@ -392,7 +344,7 @@ const Deimos = (() => {
     const cellLen = new Map();
     net.edges.forEach((e, i) => { if (blocked.has(i)) return; const a = net.nodes[e.a], b = net.nodes[e.b], c = cellOf([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); cellLen.set(c, (cellLen.get(c) || 0) + e.len); });
     const tasks = new Map();
-    for (const [c, L] of [...cellLen].sort((a, b) => a[0] - b[0])) if (L >= 100) tasks.set(c, { cell: c, mapped: 0, need: Math.min(p.taskDone, 0.5 * L), status: "open", claim: null, claimH: 0 });
+    for (const [c, L] of [...cellLen].sort((a, b) => a[0] - b[0])) if (L >= 100) tasks.set(c, { cell: c, need: Math.min(p.taskDone, 0.5 * L), status: "open", claim: null, claimH: 0 });
 
     /* ---- volunteers */
     const N = o.agents, roles = [];
@@ -403,7 +355,7 @@ const Deimos = (() => {
       const faulty = role === "faulty", jit = faulty ? 18 : o.sigma, off = faulty ? 35 : 2, ang = r() * 2 * Math.PI;
       return { id: "C" + i, role, w: new Walker(net, blocked, comp[Math.floor(r() * comp.length)], rng(Math.floor(r() * 2 ** 31)), 1.1 + 0.6 * r()),
         jit, bias: [off * Math.cos(ang), off * Math.sin(ang)], dup: faulty ? 0.2 : 0.02, del: faulty ? 0.15 : 0.03,
-        tms: makeTMS(p), pendHaz: [], queue: [], seq: 0, task: null, lastTask: null, pendClaim: -1, mode: "", lastFix: null, local: "active", known: 0 };
+        tms: makeTMS(p), pendHaz: [], queue: [], seq: 0, task: null, lastTask: null, taskSince: 0, givenUp: new Set(), pendClaim: null, mode: "", lastFix: null, local: "active", known: 0 };
     });
     const acct = new Map(cols.map((c) => [c.id, { status: "active", balance: p.balance, errors: 0, reauths: 0, accepted: 0, rejected: 0, disputed: 0, claimed: new Set() }]));
 
@@ -417,8 +369,7 @@ const Deimos = (() => {
     const pushRecent = (x) => { recent.push(x); if (recent.length > p.window) recent.shift(); };
 
     function header(b) {
-      b.txRoot = sha256(JSON.stringify(b.txs)); b.app = appHash;
-      b.hash = sha256(JSON.stringify([b.h, b.t, b.proposer, b.prev, b.txRoot, b.app])); return b;
+      b.txRoot = Ledger.txRoot(b); b.app = appHash; b.hash = Ledger.headerHash(b); return b;
     }
 
     function recordError(id, why, ev) {
@@ -431,6 +382,41 @@ const Deimos = (() => {
     function discard(tid, against, ev) {
       const tr = traces.get(tid); if (!tr || tr.status !== "accepted") return;
       g.removeTrace(tid); tr.status = "disputed"; const a = acct.get(tr.col); a.disputed++; recordError(tr.col, "conflict", ev);
+    }
+
+    // Cells whose stored map length changed: complete tasks, or reopen them when discarded
+    // traces leave too little.
+    function updateTasks(ev) {
+      for (const c of [...g.dirty].sort((a, b) => a - b)) { const t = tasks.get(c); if (!t) continue;
+        const done = g.cellLen.get(c) >= t.need;
+        if (done && t.status === "open") { t.status = "mapped"; t.claim = null; ev.push(`task ${c} mapped`); }
+        else if (!done && t.status === "mapped") { t.status = "open"; ev.push(`task ${c} reopened`); } }
+      g.dirty.clear();
+    }
+    // Which side of a conflict is discarded: [existing traces, does the new trace lose?]
+    const outvoted = [];                               // hazard reports that lost, with their reporters
+    function outvotedNear(spots) {
+      const who = new Set();
+      for (const o of outvoted) for (const s of spots)
+        if ((s.heading == null || o.heading == null || lineDiff(s.heading, o.heading) <= p.maxAngleDev) && Math.hypot(s.x - o.x, s.y - o.y) <= p.hazardRadius) who.add(o.col);
+      return who;
+    }
+    function resolve(rep, col) {
+      const existing = new Set([...rep.geo, ...rep.haz, ...rep.trav]);
+      if (p.policy !== "evidence" || rep.geo.size || (rep.haz.size && rep.trav.size)) return [existing, true];
+      const owner = (t) => traces.get(t).col, none = new Set();
+      if (rep.haz.size) {                              // walking through reported hazards
+        const open = new Set([col]); for (const h of rep.hazHit) for (const w of h.overruled) open.add(w);
+        const shut = new Set([...[...rep.haz].map(owner), ...outvotedNear([...rep.hazHit])]); shut.delete(col);
+        if (open.size > shut.size) { for (const h of rep.hazHit) outvoted.push({ x: h.x, y: h.y, heading: h.heading, col: h.col }); return [existing, false]; }
+        for (const h of rep.hazHit) h.overruled.add(col);
+        return [none, true];                           // a tie keeps the hazard
+      }
+      const open = new Set([...rep.trav].map(owner)); open.delete(col);   // reporting a hazard where others walked
+      const shut = outvotedNear(rep.repHit); shut.add(col);
+      if (open.size > shut.size) { for (const h of rep.repHit) outvoted.push({ x: h.x, y: h.y, heading: h.heading, col }); return [none, true]; }
+      for (const h of rep.repHit) h.overruled = new Set([...(h.overruled || []), ...open]);
+      return [existing, false];
     }
 
     function execSubmit(pkt, h, ev) {
@@ -457,23 +443,17 @@ const Deimos = (() => {
       const hz = pkt.haz.map((q) => ({ x: q[0], y: q[1], heading: q[2] }));
       const rep = merger.findConflicts(g, pts, hz, tid);
       if (rep.any) {
-        const all = new Set([...rep.geo, ...rep.haz, ...rep.trav]); let losers = all, newLoses = true;
-        if (p.policy === "evidence" && !rep.geo.size && !(rep.haz.size && rep.trav.size)) {
-          const who = (t) => (t === tid ? pkt.col : traces.get(t).col);
-          const hazSide = new Set([...rep.haz, ...(rep.trav.size ? [tid] : [])]), travSide = new Set([...rep.trav, ...(rep.haz.size ? [tid] : [])]);
-          const nh = new Set([...hazSide].map(who)).size, nt = new Set([...travSide].map(who)).size;
-          const lose = nt > nh ? hazSide : travSide; newLoses = lose.has(tid); losers = new Set([...lose].filter((t) => t !== tid));
-        }
+        const [losers, newLoses] = resolve(rep, pkt.col);
         for (const t of [...losers].sort()) discard(t, tid, ev);
-        pushRecent(true); lastChangeH = h;
-        if (newLoses) { traces.set(tid, { col: pkt.col, status: "disputed", why: "conflict" }); a.disputed++; recordError(pkt.col, "conflict", ev); return { code: "ok", status: "disputed", why: "conflict" }; }
+        if (losers.size) { lastChangeH = h; updateTasks(ev); }
+        if (newLoses) { pushRecent(true); traces.set(tid, { col: pkt.col, status: "disputed", why: "conflict" }); a.disputed++; recordError(pkt.col, "conflict", ev); return { code: "ok", status: "disputed", why: "conflict" }; }
       }
       const res = merger.integrate(g, pts, hz, tid, pkt.col);
       const reward = p.reward + Math.floor(res.added * p.rewardPerM);
       a.balance += reward; a.accepted++; traces.set(tid, { col: pkt.col, status: "accepted", added: res.added }); pushRecent(false);
       if (res.added > 0 || hz.length) lastChangeH = h;
-      for (const [c, L] of res.byCell) { const t = tasks.get(c); if (!t || t.status !== "open") continue; t.mapped += L;
-        if (t.mapped >= t.need) { t.status = "mapped"; t.claim = null; ev.push(`task ${c} mapped`); } }
+      const own = tasks.get(pkt.task); if (res.added > 0 && own && own.claim === pkt.col) own.claimH = h;   // progress renews the claim
+      updateTasks(ev);
       return { code: "ok", status: "accepted", added: res.added };
     }
 
@@ -505,7 +485,7 @@ const Deimos = (() => {
       const h = blocks.length;
       let proposer = null;
       for (let view = 0; view < nP; view++) { const cand = procs[(h + view) % nP];
-        if (cand.tamper) { rejectedProposals++; continue; }   // honest majority rejects its app hash
+        if (cand.tamper) { rejectedProposals++; continue; }   // every honest processor refuses its state hash
         proposer = cand; break; }
       if (!proposer) return;
       g.now = t;
@@ -533,10 +513,11 @@ const Deimos = (() => {
     }
 
     /* ---- main loop */
-    const frames = [], statusFrames = [], stat = { uploads: 0, delays: [] }, hazAll = [];
+    const frames = [], statusFrames = [], delays = [];
     const inRange = (q) => procs.some((x) => dist(q, x.pos) <= o.range);
     const nearestProc = (q) => procs.reduce((b, x) => (dist(q, x.pos) < dist(q, b.pos) ? x : b), procs[0]);
-    const openTasks = () => [...tasks.values()].filter((x) => x.status === "open" && !x.claim);
+    const openTasks = (c) => [...tasks.values()].filter((x) => x.status === "open" && !x.claim && !c.givenUp.has(x.cell));
+    const dropTask = (c) => { c.givenUp.add(c.task); c.task = null; };
     const ST = { active: 0, suspended: 1, disabled: 2, stopped: 3 };
 
     function fabricate(c, t0) {
@@ -572,28 +553,31 @@ const Deimos = (() => {
         // amplification: hearing the freeze from another volunteer
         if (frozen && c.local !== "stopped" && cols.some((d) => d.local === "stopped" && dist(d.w.pos, c.w.pos) <= o.range)) c.local = "stopped";
         if (c.local === "disabled" || c.local === "stopped") continue;
-        if (here && c.task == null && c.pendClaim < 0 && c.local === "active") {
-          const op = openTasks(); if (op.length) {
+        // The contract releases a claim after claimTimeout blocks without progress; so does the phone.
+        if (c.task != null && t - c.taskSince > p.claimTimeout * p.blockEvery) dropTask(c);
+        if (here && c.task != null && tasks.get(c.task).status !== "open") c.task = null;
+        if (here && c.pendClaim && c.pendClaim.rc) {     // the claim is on chain: was it granted?
+          if (c.pendClaim.rc.code === "ok" && tasks.get(c.pendClaim.task).claim === c.id) { c.task = c.lastTask = c.pendClaim.task; c.taskSince = t; }
+          c.pendClaim = null; }
+        if (here && c.task == null && !c.pendClaim && c.local === "active") {
+          const op = openTasks(c); if (op.length) {
             const best = op.reduce((b, x) => { const q = cellRect(x.cell), d = dist([(q[0] + q[2]) / 2, (q[1] + q[3]) / 2], c.w.pos); return d < b[0] ? [d, x] : b; }, [Infinity, null])[1];
-            c.pendClaim = best.cell; mempool.push({ kind: "claim", col: c.id, task: best.cell });
+            c.pendClaim = { kind: "claim", col: c.id, task: best.cell }; mempool.push(c.pendClaim);
           }
         }
-        if (here && c.pendClaim >= 0) { const tk = tasks.get(c.pendClaim);
-          if (tk.claim === c.id) { c.task = c.pendClaim; c.lastTask = c.task; c.pendClaim = -1; }
-          else if (tk.claim || tk.status !== "open") c.pendClaim = -1; }
-        if (c.task != null && tasks.get(c.task).status !== "open" && here) c.task = null;
         if (here && c.local === "suspended" && !c.reauthAsked) { c.reauthAsked = true; mempool.push({ kind: "reauth", col: c.id }); }
         if (c.local === "active") c.reauthAsked = false;
         // movement
         const needProc = c.local === "suspended" || c.task == null || c.queue.length >= 4;
         if (needProc) { const pr = nearestProc(c.w.pos); if ((c.mode !== "proc" || c.w.idle) && dist(c.w.pos, pr.pos) > 0.5 * o.range) { c.mode = "proc"; c.w.goTo(pr.pos, comp); } }
-        else if (c.mode !== "task" + c.task || c.w.idle) { c.mode = "task" + c.task; if (!c.w.explore(cellRect(c.task), comp)) c.w.path = []; }
+        else if (c.mode !== "task" + c.task || c.w.idle) { c.mode = "task" + c.task; const ok = c.w.explore(cellRect(c.task), comp);
+          if (ok === null) dropTask(c); else if (!ok) c.w.path = []; }
         const moving = !c.w.idle;
         c.w.step((node) => {
           for (const [v, e] of net.adj[node]) { if (!blocked.has(e) || c.w.reported.has(e) || c.w.r() >= 0.7) continue;
             c.w.reported.add(e); const a0 = net.nodes[node], b0 = net.nodes[v], f = 0.3 + 0.15 * c.w.r();
             const hz = [a0[0] + f * (b0[0] - a0[0]) + gauss(r) * 3, a0[1] + f * (b0[1] - a0[1]) + gauss(r) * 3, bearing(a0, b0)];
-            c.pendHaz.push(hz); hazAll.push({ col: c.id, x: hz[0], y: hz[1], t }); }
+            c.pendHaz.push(hz); }
         });
         if (moving && c.local === "active") {
           if (r() >= c.del) {
@@ -606,9 +590,9 @@ const Deimos = (() => {
         // upload: one trace in flight; the rest wait for confirmation
         if (here && c.queue.length) {
           const head = c.queue[0];
-          if (!head.sent && r() > 0.05) { head.sent = true; if (!seenPkt.has(head.id)) { seenPkt.add(head.id); head.tx = { kind: "submit", pkt: head }; mempool.push(head.tx); stat.uploads++; } }
+          if (!head.sent && r() > 0.05) { head.sent = true; if (!seenPkt.has(head.id)) { seenPkt.add(head.id); head.tx = { kind: "submit", pkt: head }; mempool.push(head.tx); } }
           const tr = traces.get(head.id);
-          if (head.sent && tr) { stat.delays.push(t - head.made); c.queue.shift(); }
+          if (head.sent && tr) { delays.push(t - head.made); c.queue.shift(); if (tr.added > 0 && head.task === c.task) c.taskSince = t; }
           else if (head.sent && head.tx && head.tx.rc && head.tx.rc.code !== "ok") { head.sent = false; seenPkt.delete(head.id); head.tx = null; }  // retry after re-authentication
         }
       }
@@ -621,32 +605,15 @@ const Deimos = (() => {
       if (frozen && blocks[blocks.length - 1].t < t - 300) break;
     }
 
-    /* ---- results */
-    const finalRel = releases.length ? releases[releases.length - 1] : null;
-    const relSegs = finalRel ? finalRel.segs : [];
-    const m = evaluate(relSegs, net, blocked);
+    /* ---- results: only what the page draws and reports */
+    const timeline = releases.map((x) => ({ v: x.v, t: x.t, ...evaluate(x.segs, net, blocked) }));
     const counts = { accepted: 0, rejected: 0, disputed: 0 }; for (const tr of traces.values()) counts[tr.status]++;
-    const byRole = {}; for (const c of cols) { const a = acct.get(c.id), d = byRole[c.role] || (byRole[c.role] = { n: 0, accepted: 0, rejected: 0, disputed: 0, disabled: 0 });
-      d.n++; d.accepted += a.accepted; d.rejected += a.rejected; d.disputed += a.disputed; d.disabled += a.status === "disabled"; }
-    const ds = stat.delays.slice().sort((a, b) => a - b);
-    const timeline = releases.map((x) => { const e = evaluate(x.segs, net, blocked); return { v: x.v, t: x.t, recall: e.recall, precision: e.precision, contamination: e.contamination }; });
-    return { params: p, T, FR, frames, statusFrames, roles, procs, blocks, releases, finalRel, hist: g.hist, hazards: hazAll,
-      liveSnap: g.snapshot(1), metrics: { ...m, ...counts, byRole, medianDelay: ds.length ? ds[Math.floor(ds.length / 2)] : null,
-        blocks: blocks.length - 1, rejectedProposals, frozen, freezeAt, tasksMapped: [...tasks.values()].filter((x) => x.status !== "open").length, tasks: tasks.size },
-      timeline, cellRect, nx, ny, tasks };
+    const byRole = {}; for (const c of cols) { const a = acct.get(c.id), d = byRole[c.role] || (byRole[c.role] = { n: 0, disabled: 0 }); d.n++; d.disabled += a.status === "disabled"; }
+    delays.sort((a, b) => a - b);
+    return { FR, frames, statusFrames, roles, procs, blocks, releases, timeline, hist: g.hist, hazards: g.hazHist,
+      metrics: { ...counts, byRole, medianDelay: delays.length ? delays[Math.floor(delays.length / 2)] : null, blocks: blocks.length - 1, rejectedProposals, frozen, freezeAt,
+        tasksMapped: [...tasks.values()].filter((x) => x.status !== "open").length, tasks: tasks.size } };
   }
 
-  /* ------------------------------------------------------- chain audit demo */
-  function verifyChain(blocks) {
-    for (let i = 1; i < blocks.length; i++) {
-      const b = blocks[i];
-      if (b.prev !== blocks[i - 1].hash) return { ok: false, at: i, why: "link to the previous block is broken" };
-      if (sha256(JSON.stringify(b.txs)) !== b.txRoot) return { ok: false, at: i, why: "transactions don't match the signed transaction root" };
-      if (sha256(JSON.stringify([b.h, b.t, b.proposer, b.prev, b.txRoot, b.app])) !== b.hash) return { ok: false, at: i, why: "header hash mismatch" };
-    }
-    return { ok: true };
-  }
-
-  return { simulate, floodDamage, evaluate, verifyChain, sha256, PROTOCOL, rng };
+  return { simulate, evaluate, PROTOCOL };
 })();
-if (typeof module !== "undefined") module.exports = Deimos;

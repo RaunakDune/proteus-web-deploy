@@ -1,29 +1,33 @@
 # crowdsensinglab.org
 
-Website of the Crowdsensing Lab (Raunak Sarbajna, University of Houston), featuring
-**Proteus**: a system for combining paths collected using crowdsensing
-([GeoInformatica 30:7, 2026](https://link.springer.com/article/10.1007/s10707-026-00567-1)),
-and **DEIMOSBC**: a blockchain-based system for crowdsensing after natural disasters
-([BRAINS 2021](https://ieeexplore.ieee.org/document/9569794)), at `/deimosbc/`.
+Website of the Crowdsensing Lab (Raunak Sarbajna, University of Houston). It has two pages:
+
+- **Proteus** at `/`: a system for combining paths collected using crowdsensing
+  ([GeoInformatica 30:7, 2026](https://link.springer.com/article/10.1007/s10707-026-00567-1)).
+- **DEIMOSBC** at `/deimosbc/`: a blockchain-based system for crowdsensing after natural disasters
+  ([BRAINS 2021](https://ieeexplore.ieee.org/document/9569794)).
 
 The site is static and is served by GitHub Pages at https://crowdsensinglab.org.
 
 | File | Purpose |
 |---|---|
-| `index.html` | The page (content and styles) |
-| `js/proteus-engine.js` | Browser port of Proteus: volunteer simulation, verification (Alg. 2), intersections (Alg. 3–4), map combination (Alg. 5–6) |
-| `js/proteus-worker.js` | Runs the simulation and the Proteus pipeline in a Web Worker so the page stays responsive |
-| `js/app.js` | Demo UI: map rendering, controls, OpenStreetMap loading |
-| `js/uh-campus.json` | UH campus footpath network from [ProteusData](https://github.com/UH-DAIS/ProteusData), downloaded only when that area is picked |
-| `fonts/` | Self-hosted Archivo, Source Serif 4 and IBM Plex Mono (SIL Open Font License, see `fonts/LICENSE.txt`) |
-| `og/proteus-card.jpg` | Preview image for links shared on social media |
-| `js/uh-campus.js` | The same UH campus network as a script, used by the DEIMOSBC page |
-| `deimosbc/index.html` | DEIMOSBC page at [/deimosbc](https://crowdsensinglab.org/deimosbc/) (BRAINS 2021) |
-| `deimosbc/js/deimosbc-engine.js` | Browser port of DEIMOSBC: volunteers, Trace Management System, smart contracts, consensus, SHA-256 ledger |
-| `deimosbc/js/app.js` | DEIMOSBC demo UI (reuses the network loaders in `js/proteus-engine.js`) |
+| `index.html`, `deimosbc/index.html` | The two pages: all text, tables and research directions |
+| `css/site.css` | Styles for both pages. `tools/inline-css.py` copies them into each page |
+| `js/network.js` | Street networks: synthetic grid, UH campus, OpenStreetMap, and damage patterns |
+| `js/site.js` | Page code for both demos: map, area picker, sliders, copy buttons, worker requests |
+| `js/app.js` | Proteus demo |
+| `js/proteus-engine.js` | Browser port of Proteus: volunteer simulation, verification (Algorithm 2), intersections (Algorithms 3 and 4), map combination (Algorithms 5 and 6) |
+| `js/proteus-worker.js` | Runs the Proteus engine in a Web Worker so that the page stays responsive |
+| `js/uh-campus.json` | UH campus footpaths from [ProteusData](https://github.com/UH-DAIS/ProteusData), downloaded only when a visitor picks that area |
+| `deimosbc/js/app.js` | DEIMOSBC demo |
+| `deimosbc/js/deimosbc-engine.js` | Browser port of DEIMOSBC: volunteers, Trace Management System, smart contract, consensus |
+| `deimosbc/js/deimosbc-worker.js` | Runs the DEIMOSBC engine in a Web Worker |
+| `deimosbc/js/ledger.js` | SHA-256, block hashes and the chain check |
+| `fonts/` | Archivo, Source Serif 4 and IBM Plex Mono (SIL Open Font License, see `fonts/LICENSE.txt`) |
+| `og/` | Preview images for links shared on social media |
 | `CNAME` | Custom domain for GitHub Pages |
 
-The reference Python implementations live at
+The Python implementations are in
 [RaunakDune/proteus-implementation](https://github.com/RaunakDune/proteus-implementation) and
 [RaunakDune/deimosbc-implementation](https://github.com/RaunakDune/deimosbc-implementation).
 
@@ -35,12 +39,21 @@ python3 -m http.server 8000   # then open http://localhost:8000
 
 ## Updating
 
-GitHub Pages lets browsers cache files for 10 minutes. After changing a file in `js/`,
-bump its `?v=` tag so visitors get the new copy: the `<script>` lines in `index.html`,
-the worker and campus-data URLs in `js/app.js`, and the `importScripts` line in
-`js/proteus-worker.js`.
+**Styles.** Edit `css/site.css`, then run `python3 tools/inline-css.py`. The styles are inlined
+because this saves a round trip before the first paint.
 
-The main page sets a Content Security Policy in a `<meta>` tag. It allows scripts, fonts
-and workers from this site only, OpenStreetMap map tiles, and network requests to
-OpenFreeMap and the two Overpass servers. If the demo needs a new outside service, add
-its host to that tag, or the browser will block it.
+**Scripts and data.** GitHub Pages lets browsers cache files for 10 minutes. After you change a
+script or `js/uh-campus.json`, change the `?v=` tag everywhere, so that visitors do not get a mix
+of old and new files:
+
+```bash
+grep -rl 'v=2026-12-31' --include='*.html' --include='*.js' . | xargs sed -i 's/v=2026-12-31/v=NEW-DATE/g'
+```
+
+**Results.** The DEIMOSBC tables come from `docs/RESEARCH_NOTES.md` in deimosbc-implementation.
+If you run those experiments again, update both.
+
+**Outside services.** Both pages set a Content Security Policy in a `<meta>` tag. It allows
+scripts, fonts and workers from this site only, OpenStreetMap map tiles, and network requests to
+OpenFreeMap and the two Overpass servers. If a demo needs another outside service, add its host to
+that tag on the page, or the browser will block it.

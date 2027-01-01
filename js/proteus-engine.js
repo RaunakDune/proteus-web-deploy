@@ -1,185 +1,8 @@
-/* Proteus engine: browser port of github.com/RaunakDune/proteus-implementation */
-/* Proteus engine (browser port of the reference implementation).
-   Everything works in local metres; networks carry their own projection. */
+/* Proteus engine: browser port of github.com/RaunakDune/proteus-implementation.
+   Needs js/network.js. Everything works in local metres. */
 const Proteus = (() => {
-  const R = 6371008.8, D2R = Math.PI / 180;
-
-  function makeProj(lat0, lon0) {
-    const kx = D2R * R * Math.cos(lat0 * D2R), ky = D2R * R;
-    return { lat0, lon0,
-      toXY: (lon, lat) => [(lon - lon0) * kx, (lat - lat0) * ky],
-      toLL: (x, y) => [x / kx + lon0, y / ky + lat0] };
-  }
-
-  function rng(seed) {
-    let a = seed >>> 0;
-    return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  }
-  function gauss(r) { let u = 0; while (u === 0) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); }
-
-  /* ------------------------------------------------------------------ network */
-  function buildNetwork(lonlat, edgeList, proj) {
-    if (!proj) {
-      let la = 0, lo = 0; for (const [x, y] of lonlat) { lo += x; la += y; }
-      proj = makeProj(la / lonlat.length, lo / lonlat.length);
-    }
-    const xy = lonlat.map(([lo, la]) => proj.toXY(lo, la));
-    // largest connected component
-    const adj0 = xy.map(() => []);
-    const seen = new Set(), E0 = [];
-    for (const [a, b] of edgeList) {
-      if (a === b) continue;
-      const k = a < b ? a + ',' + b : b + ',' + a;
-      if (seen.has(k)) continue; seen.add(k);
-      E0.push([a, b]); adj0[a].push(b); adj0[b].push(a);
-    }
-    const comp = new Int32Array(xy.length).fill(-1); let best = -1, bestSize = 0, c = 0;
-    for (let s = 0; s < xy.length; s++) {
-      if (comp[s] >= 0 || adj0[s].length === 0) continue;
-      const st = [s]; comp[s] = c; let size = 0;
-      while (st.length) { const u = st.pop(); size++; for (const v of adj0[u]) if (comp[v] < 0) { comp[v] = c; st.push(v); } }
-      if (size > bestSize) { bestSize = size; best = c; } c++;
-    }
-    const remap = new Int32Array(xy.length).fill(-1), nodes = [];
-    for (let i = 0; i < xy.length; i++) if (comp[i] === best) { remap[i] = nodes.length; nodes.push(xy[i]); }
-    const edges = [], adj = nodes.map(() => []);
-    for (const [a, b] of E0) {
-      if (comp[a] !== best) continue;
-      const A = remap[a], B = remap[b];
-      const len = Math.hypot(nodes[B][0] - nodes[A][0], nodes[B][1] - nodes[A][1]);
-      if (len < 0.01) continue;
-      adj[A].push([B, edges.length]); adj[B].push([A, edges.length]);
-      edges.push({ a: A, b: B, len });
-    }
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const [x, y] of nodes) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-    return { proj, nodes, edges, adj, bbox: [x0, y0, x1, y1],
-      length: edges.reduce((s, e) => s + e.len, 0) };
-  }
-
-  function syntheticGrid({ rows = 9, cols = 9, spacing = 110, rotation = -36, lat = 29.7557, lon = -95.3647, sub = 1 } = {}) {
-    const proj = makeProj(lat, lon), t = rotation * D2R, c = Math.cos(t), s = Math.sin(t);
-    const W = (cols - 1) * spacing, H = (rows - 1) * spacing, ll = [], idx = new Map(), E = [];
-    const add = (key, x, y) => { x -= W / 2; y -= H / 2; const X = c * x - s * y, Y = s * x + c * y;
-      idx.set(key, ll.length); ll.push(proj.toLL(X, Y)); return idx.get(key); };
-    for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) add(r + ',' + q, q * spacing, r * spacing);
-    for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) for (const [dr, dq] of [[0, 1], [1, 0]]) {
-      const r2 = r + dr, q2 = q + dq; if (r2 >= rows || q2 >= cols) continue;
-      let prev = idx.get(r + ',' + q);
-      for (let i = 1; i < sub; i++) { const f = i / sub;
-        const n = add([r, q, dr, dq, i].join(','), (q + dq * f) * spacing, (r + dr * f) * spacing); E.push([prev, n]); prev = n; }
-      E.push([prev, idx.get(r2 + ',' + q2)]);
-    }
-    return buildNetwork(ll, E, proj);
-  }
-
-  function fromCompact(data) { return buildNetwork(data.n, data.e); }
-
-  function fromOverpass(json) {
-    const id2i = new Map(), ll = [], E = [];
-    for (const el of json.elements) if (el.type === 'node') { id2i.set(el.id, ll.length); ll.push([el.lon, el.lat]); }
-    for (const el of json.elements) if (el.type === 'way' && el.nodes)
-      for (let i = 1; i < el.nodes.length; i++) {
-        const a = id2i.get(el.nodes[i - 1]), b = id2i.get(el.nodes[i]);
-        if (a !== undefined && b !== undefined) E.push([a, b]);
-      }
-    return buildNetwork(ll, E);
-  }
-
-  /* ---------------------------------------------- OpenStreetMap vector tiles */
-  // Minimal Mapbox Vector Tile (protobuf) decoder: returns the LineString
-  // features of one layer as arrays of [x, y] in tile units, with properties.
-  function decodeMVT(buf, wantLayer) {
-    const b = new Uint8Array(buf);
-    function varint(st) { let r = 0, m = 1, c; do { c = b[st.p++]; r += (c & 0x7f) * m; m *= 128; } while (c & 0x80); return r; }
-    function skip(st, wt) { if (wt === 0) varint(st); else if (wt === 1) st.p += 8; else if (wt === 2) { const l = varint(st); st.p += l; } else if (wt === 5) st.p += 4; }
-    function str(st, end) { return new TextDecoder().decode(b.subarray(st.p, end)); }
-    const out = [], st = { p: 0 };
-    while (st.p < b.length) {
-      const tag = varint(st), f = Math.floor(tag / 8), wt = tag & 7;
-      if (f !== 3 || wt !== 2) { skip(st, wt); continue; }
-      const lend = varint(st) + st.p; let name = '', extent = 4096; const keys = [], vals = [], feats = [];
-      while (st.p < lend) {
-        const t = varint(st), lf = Math.floor(t / 8), lw = t & 7;
-        if (lf === 1) { const l = varint(st); name = str(st, st.p + l); st.p += l; }
-        else if (lf === 3) { const l = varint(st); keys.push(str(st, st.p + l)); st.p += l; }
-        else if (lf === 4) { const vend = varint(st) + st.p; let v = null;
-          while (st.p < vend) { const vt = varint(st), vf = Math.floor(vt / 8), vw = vt & 7;
-            if (vf === 1) { const l = varint(st); v = str(st, st.p + l); st.p += l; } else if (vf === 7) v = !!varint(st);
-            else if (vf === 4 || vf === 5) v = varint(st); else skip(st, vw); }
-          vals.push(v); }
-        else if (lf === 5) extent = varint(st);
-        else if (lf === 2) { const l = varint(st); feats.push([st.p, st.p + l]); st.p += l; }
-        else skip(st, lw);
-      }
-      st.p = lend;
-      if (name !== wantLayer) continue;
-      for (const [fs, fe] of feats) {
-        const fst = { p: fs }; let type = 0, tags = [], geom = [];
-        while (fst.p < fe) {
-          const t = varint(fst), ff = Math.floor(t / 8), fw = t & 7;
-          if ((ff === 2 || ff === 4) && fw === 2) { const end = varint(fst) + fst.p; const arr = []; while (fst.p < end) arr.push(varint(fst)); if (ff === 2) tags = arr; else geom = arr; }
-          else if (ff === 3) type = varint(fst); else skip(fst, fw);
-        }
-        if (type !== 2) continue;
-        const props = {}; for (let i = 0; i + 1 < tags.length; i += 2) props[keys[tags[i]]] = vals[tags[i + 1]];
-        const lines = []; let x = 0, y = 0, i = 0, cur = null;
-        const zz = (n) => (n % 2 ? -(n + 1) / 2 : n / 2);
-        while (i < geom.length) {
-          const cmd = geom[i] & 7, cnt = Math.floor(geom[i] / 8); i++;
-          for (let k = 0; k < cnt && cmd !== 7; k++) { x += zz(geom[i++]); y += zz(geom[i++]);
-            if (cmd === 1) { cur = [[x, y]]; lines.push(cur); } else if (cur) cur.push([x, y]); }
-        }
-        out.push({ props, lines, extent });
-      }
-    }
-    return out;
-  }
-
-  const DRIVE = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']);
-  const WALK = new Set(['primary', 'secondary', 'tertiary', 'minor', 'service', 'path', 'track']);
-  const lon2tile = (lo, z) => (lo + 180) / 360 * 2 ** z;
-  const lat2tile = (la, z) => (1 - Math.log(Math.tan(la * D2R) + 1 / Math.cos(la * D2R)) / Math.PI) / 2 * 2 ** z;
-  const tile2lon = (x, z) => x / 2 ** z * 360 - 180;
-  const tile2lat = (y, z) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / 2 ** z))) / D2R;
-  function tilesFor(s, w, n, e, z) {
-    const out = [];
-    for (let x = Math.floor(lon2tile(w, z)); x <= Math.floor(lon2tile(e, z)); x++)
-      for (let y = Math.floor(lat2tile(n, z)); y <= Math.floor(lat2tile(s, z)); y++) out.push([z, x, y]);
-    return out;
-  }
-  // tiles: [{z, x, y, buf}] -> road network inside the lon/lat box.
-  // Vertices are matched on the shared global tile grid, so roads only join
-  // where OpenStreetMap joins them (bridges over roads stay unconnected).
-  function fromVectorTiles(tiles, s, w, n, e, mode) {
-    const keep = mode === 'walk' ? WALK : DRIVE, id = new Map(), ll = [], E = [], seen = new Set();
-    const node = (gx, gy, z, ext) => { const k = gx + ',' + gy; let i = id.get(k);
-      if (i === undefined) { i = ll.length; id.set(k, i); ll.push([tile2lon(gx / ext, z), tile2lat(gy / ext, z)]); } return i; };
-    for (const t of tiles) for (const f of decodeMVT(t.buf, 'transportation')) {
-      const cls = f.props.class; if (!keep.has(cls)) continue;
-      if (mode !== 'walk' && cls === 'service' && f.props.service && f.props.service !== 'alley') continue;
-      const ext = f.extent;
-      for (const line of f.lines) for (let i = 1; i < line.length; i++) {
-        const [ax, ay] = line[i - 1], [bx, by] = line[i];
-        const mx = (ax + bx) / 2, my = (ay + by) / 2;
-        if (mx < 0 || my < 0 || mx >= ext || my >= ext) continue;          // owned by the neighbouring tile
-        const lo = tile2lon(t.x + mx / ext, t.z), la = tile2lat(t.y + my / ext, t.z);
-        if (lo < w || lo > e || la < s || la > n) continue;
-        const gax = t.x * ext + ax, gay = t.y * ext + ay, gbx = t.x * ext + bx, gby = t.y * ext + by;
-        const a = node(gax, gay, t.z, ext), c = node(gbx, gby, t.z, ext); if (a === c) continue;
-        const k = a < c ? a + ',' + c : c + ',' + a; if (seen.has(k)) continue; seen.add(k); E.push([a, c]);
-      }
-    }
-    return buildNetwork(ll, E);
-  }
-
-  function overpassQuery(s, w, n, e, mode) {
-    const hw = mode === 'walk'
-      ? 'footway|path|pedestrian|steps|living_street|residential|service|unclassified|tertiary|secondary|primary|cycleway'
-      : 'motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|primary_link|secondary_link|tertiary_link|service';
-    return `[out:json][timeout:25];way["highway"~"^(${hw})$"](${s},${w},${n},${e});(._;>;);out body;`;
-  }
+  "use strict";
+  const { D2R, rng, gauss, segDist } = Roads;
 
   /* ------------------------------------------------------------ spatial grids */
   class PointGrid {
@@ -202,11 +25,6 @@ const Proteus = (() => {
       });
     }
     cand(x, y) { return this.m.get((Math.floor(x / this.c) + 50000) * 100000 + (Math.floor(y / this.c) + 50000)) || []; }
-  }
-  function segDist(px, py, g) {
-    const dx = g[2] - g[0], dy = g[3] - g[1], L = dx * dx + dy * dy;
-    let t = L ? ((px - g[0]) * dx + (py - g[1]) * dy) / L : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
-    return Math.hypot(g[0] + t * dx - px, g[1] + t * dy - py);
   }
   const heading = (g) => Math.atan2(g[3] - g[1], g[2] - g[0]) / D2R;
   function angDiff(h1, h2) { const d = Math.abs(h1 - h2) % 180; return Math.min(d, 180 - d); }
@@ -279,7 +97,7 @@ const Proteus = (() => {
     const X = new Float64Array(N), Y = new Float64Array(N), V = new Int32Array(N), S = new Int32Array(N);
     let k = 0; for (const a of agents) for (let i = 0; i < a.px.length; i++, k++) { X[k] = a.px[i]; Y[k] = a.py[i]; V[k] = a.id; S[k] = a.pstep[i]; }
     let cov = 0, tot = 0; for (let i = 0; i < net.nodes.length; i++) if (deg[i] > 0) { tot++; if (visitors[i].size >= 3) cov++; }
-    return { X, Y, V, S, n: N, agents: agents.map((a) => a.path), coverage: tot ? cov / tot : 0, nAgents: o.agents };
+    return { X, Y, V, S, n: N, agents: agents.map((a) => a.path), coverage: tot ? cov / tot : 0, nAgents: o.agents, steps: o.steps };
   }
 
   /* ----------------------------------------------- Algorithm 2: verification */
@@ -304,8 +122,7 @@ const Proteus = (() => {
     const close = () => { if (cur.length >= 2) edges.push({ v: V[cur[0]], pts: cur.map((i) => [X[i], Y[i]]) }); cur = []; };
     for (let i = 0; i < n; i++) {
       if (i > 0 && V[i] !== V[i - 1]) close();
-      if (ok[i]) { if (cur.length && Math.hypot(X[i] - X[cur[cur.length - 1]], Y[i] - Y[cur[cur.length - 1]]) > 4 * theta) close(); cur.push(i); }
-      else close();
+      if (ok[i]) cur.push(i); else close();
     }
     close();
     return { mapOK, np, ok, edges };
@@ -383,12 +200,14 @@ const Proteus = (() => {
         if (k >= excl || angDiff(eh[k], h) > htol) continue;
         const d = segDist(px, py, [nx[eu[k]], ny[eu[k]], nx[ev[k]], ny[ev[k]]]); if (d <= r && d < bd) { bd = d; best = k; } }
       return best; };
+    // a track must not match the edges it has just laid down (same window as the Python version)
+    const recent = Math.max(2, Math.ceil(2 * r / 5) + 1);
     for (const e of verifiedEdges) {
       const pts = smooth(resample(e.pts, 5), 1); let prev = -1, prevM = false; const own = [];
       for (let i = 0; i < pts.length; i++) {
         const a = pts[Math.max(0, i - 2)], b = pts[Math.min(pts.length - 1, i + 2)];
         const h = Math.atan2(b[1] - a[1], b[0] - a[0]) / D2R, [px, py] = pts[i];
-        const excl = own.length >= 5 ? own[own.length - 5] : (own.length ? own[0] : eu.length);
+        const excl = own.length >= recent ? own[own.length - recent] : (own.length ? own[0] : eu.length);
         const k = match(px, py, h, excl);
         if (k >= 0) {
           const A = eu[k], B = ev[k], anc = Math.hypot(nx[A] - px, ny[A] - py) <= Math.hypot(nx[B] - px, ny[B] - py) ? A : B;
@@ -405,7 +224,7 @@ const Proteus = (() => {
   }
 
   function handleIntersections(G, rad) {        // Algorithm 4, calling INTERSECT (Algorithm 3)
-    const { nx, ny, adj } = G, aliveN = adj.map((a) => a.size > 0), isJ = new Uint8Array(nx.length + 100000);
+    const { nx, ny, adj } = G, aliveN = adj.map((a) => a.size > 0), isJ = new Set();
     const d = (a, b) => Math.hypot(nx[a] - nx[b], ny[a] - ny[b]);
     function intersect(A) {
       if (adj[A].size <= 2) return null;
@@ -426,7 +245,7 @@ const Proteus = (() => {
       return null;
     }
     const junctions = [];
-    for (let pass = 0; pass < 10; pass++) {
+    for (let pass = 0; pass < 20; pass++) {
       G._grid = new Map();
       for (let n = 0; n < nx.length; n++) if (aliveN[n]) { const k = (Math.floor(nx[n] / rad) + 50000) * 100000 + (Math.floor(ny[n] / rad) + 50000);
         let L = G._grid.get(k); if (!L) G._grid.set(k, L = []); L.push(n); }
@@ -437,14 +256,14 @@ const Proteus = (() => {
         const cs = new Set(cyc), con = new Set();
         for (const c of cs) for (const w of adj[c]) if (!cs.has(w)) con.add(w);
         let sx = 0, sy = 0; for (const c of cs) { sx += nx[c]; sy += ny[c]; }
-        const J = nx.length; nx.push(sx / cs.size); ny.push(sy / cs.size); adj.push(new Set()); aliveN.push(true); isJ[J] = 1;
+        const J = nx.length; nx.push(sx / cs.size); ny.push(sy / cs.size); adj.push(new Set()); aliveN.push(true); isJ.add(J);
         for (const c of cs) { for (const w of adj[c]) adj[w].delete(c); adj[c].clear(); aliveN[c] = false; }
         for (const w of con) { adj[J].add(w); adj[w].add(J); }
         changed = true;
       }
       if (!changed) break;
     }
-    for (let n = 0; n < nx.length; n++) if (aliveN[n] && isJ[n] && adj[n].size > 2) junctions.push([nx[n], ny[n]]);
+    for (let n = 0; n < nx.length; n++) if (aliveN[n] && isJ.has(n) && adj[n].size > 2) junctions.push([nx[n], ny[n]]);
     const edges = []; for (let a = 0; a < nx.length; a++) if (aliveN[a]) for (const b of adj[a]) if (a < b) edges.push([nx[a], ny[a], nx[b], ny[b]]);
     return { junctions, edges };
   }
@@ -466,40 +285,11 @@ const Proteus = (() => {
       if (comb.kept[i]) kept++; });
     let nv = 0; for (let i = 0; i < sim.n; i++) nv += ver.ok[i];
     return { ver, inter, comb,
-      metrics: { points: sim.n, verifiedPoints: nv, verifiedEdges: ver.edges.length, chunks: comb.chunks,
+      metrics: { points: sim.n, kept, verifiedPoints: nv, verifiedEdges: ver.edges.length, chunks: comb.chunks,
         junctions: inter.junctions.length, recall: alive ? aliveKept / alive : 0, precision: kept ? aliveKept / kept : 1,
         destroyedRemoved: dead ? 1 - deadKept / dead : 1, coverage: sim.coverage,
         ms: { verify: t1 - t0, intersections: t2 - t1, combine: t3 - t2 } } };
   }
 
-  // Road segments between intersections (chains of degree-2 nodes); damage
-  // takes out whole segments, so the demo destroys and toggles chains.
-  function chains(net) {
-    const deg = net.adj.map((a) => a.length), chainOf = new Int32Array(net.edges.length).fill(-1), list = [];
-    for (let e0 = 0; e0 < net.edges.length; e0++) {
-      if (chainOf[e0] >= 0) continue;
-      const id = list.length, members = [e0]; chainOf[e0] = id;
-      for (const start of [net.edges[e0].a, net.edges[e0].b]) {
-        let node = start, from = e0;
-        while (deg[node] === 2) {
-          const nxt = net.adj[node].find(([, e]) => e !== from); if (!nxt || chainOf[nxt[1]] >= 0) break;
-          chainOf[nxt[1]] = id; members.push(nxt[1]); from = nxt[1]; node = nxt[0];
-        }
-      }
-      list.push(members);
-    }
-    return { chainOf, list };
-  }
-
-  function randomDestroy(net, pct, seed, ch) {
-    ch = ch || chains(net);
-    const r = rng(seed), idx = ch.list.map((_, i) => i), target = net.length * pct / 100, out = new Set();
-    for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
-    let len = 0;
-    for (const c of idx) { if (len >= target) break; for (const e of ch.list[c]) { out.add(e); len += net.edges[e].len; } }
-    return out;
-  }
-
-  return { makeProj, syntheticGrid, fromCompact, fromOverpass, overpassQuery, decodeMVT, tilesFor, fromVectorTiles, simulate, verify, combine,
-    combinedMap, handleIntersections, run, randomDestroy, chains, segDist };
+  return { simulate, verify, combine, combinedMap, handleIntersections, run };
 })();

@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="text-scale" content="scale">
 <title>Proteus | Crowdsensing Lab</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://tiles.openfreemap.org https://overpass-api.de https://overpass.kumi.systems; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'inline-speculation-rules'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://tiles.openfreemap.org https://overpass-api.de https://overpass.kumi.systems; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#f1f2ec">
+<meta name="description" content="Proteus combines GPS traces recorded by volunteers after a disaster into a verified map of the roads that are still passable.">
 <link rel="canonical" href="https://crowdsensinglab.org/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta property="og:title" content="Proteus | Crowdsensing Lab">
-<meta property="og:description" content="Combining GPS traces collected by volunteers after a disaster into a verified map of passable roads. Live demo, paper, code and data.">
+<meta property="og:description" content="GPS traces recorded by volunteers after a disaster, combined into a verified map of passable roads. Live demo, paper, code and data.">
 <meta property="og:url" content="https://crowdsensinglab.org/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Crowdsensing Lab">
@@ -20,38 +21,42 @@
 <meta property="og:image:height" content="900">
 <meta property="og:image:alt" content="Proteus title card with a map of Downtown Houston streets rebuilt from simulated volunteer GPS traces.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="Proteus combines GPS traces collected by volunteers after a disaster into a verified map of the roads that are still passable.">
-<!-- Self-hosted fonts: no third-party request; the two faces above the fold are preloaded. -->
 <link rel="preload" href="fonts/archivo-wdth.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/source-serif-4-400.woff2" as="font" type="font/woff2" crossorigin>
-<script defer src="js/proteus-engine.js?v=2026-11-21"></script>
-<script defer src="js/app.js?v=2026-11-21"></script>
-<style>
+<script defer src="js/network.js?v=2026-12-31"></script>
+<script defer src="js/site.js?v=2026-12-31"></script>
+<script defer src="js/app.js?v=2026-12-31"></script>
+<!-- Fetch the other project's page early when someone is about to open it. -->
+<script type="speculationrules">{"prefetch": [{"where": {"href_matches": "/*"}, "eagerness": "moderate"}]}</script>
+<style data-source="css/site.css">
+/* Crowdsensing Lab: shared styles for the Proteus and DEIMOSBC pages.
+   This file is the source: run tools/inline-css.py after an edit to copy it into both pages.
+   A survey-sheet layout: compact masthead, the live map first, then ruled sections.
+   Colours follow the map legend. */
+
+/* ------------------------------------------------------------------ fonts */
 @font-face { font-family: "Archivo"; font-style: normal; font-display: swap; font-weight: 100 900; font-stretch: 62% 125%;
-  src: url("fonts/archivo-wdth.woff2") format("woff2-variations"), url("fonts/archivo-wdth.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: "Source Serif 4"; font-style: normal; font-display: swap; font-weight: 400; src: url("fonts/source-serif-4-400.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: "Source Serif 4"; font-style: normal; font-display: swap; font-weight: 600; src: url("fonts/source-serif-4-600.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-display: swap; font-weight: 400; src: url("fonts/ibm-plex-mono-400.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-display: swap; font-weight: 500; src: url("fonts/ibm-plex-mono-500.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-/* Crowdsensing Lab. Layout: a survey-sheet page, compact masthead, the live map as the hero, then
-   ruled sections that read like a field report. Colours follow map-legend roles. */
+  src: url("fonts/archivo-wdth.woff2") format("woff2"); }
+@font-face { font-family: "Source Serif 4"; font-style: normal; font-display: swap; font-weight: 400; src: url("fonts/source-serif-4-400.woff2") format("woff2"); }
+@font-face { font-family: "Source Serif 4"; font-style: normal; font-display: swap; font-weight: 600; src: url("fonts/source-serif-4-600.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-display: swap; font-weight: 400; src: url("fonts/ibm-plex-mono-400.woff2") format("woff2"); }
+
+/* ----------------------------------------------------------------- tokens */
 :root {
   --paper: #f1f2ec; --panel: #e6e9e1; --ink: #1a2320; --muted: #5a6761; --rule: #c6cdc4;
-  --mapbg: #f8f8f4; --road: #838d87; --trace: #9fb0c2; --verified: #2c66d6;
-  --final: #0b7a52; --destroyed: #c63a2e; --junction: #b07000; --agent: #1a2320;
   --control: #6b7771; /* borders of form controls: at least 3:1 on every panel colour */
   --focus: #2c66d6; color-scheme: light;
+  /* map legend, both pages (site.js reads these for the canvas) */
+  --mapbg: #f8f8f4; --road: #838d87; --blocked: #c63a2e; --final: #0b7a52; --people: #1a2320;
+  --trace: #9fb0c2; --verified: #2c66d6; --junction: #b07000;           /* Proteus */
+  --chain: #2c66d6; --hazard: #b07000; --proc: #1a2320; --bad: #c63a2e; /* DEIMOSBC */
   --f-display: "Archivo", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --f-body: "Source Serif 4", Georgia, "Times New Roman", serif;
   --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  --s-1: .8125rem; --s0: 1rem; --s1: 1.1875rem; --s2: 1.5rem; --s3: 2.25rem; --s4: clamp(2.75rem, 7vw, 4.75rem);
+  --s-1: .8125rem; --s0: 1rem; --s1: 1.1875rem; --s3: 2.25rem; --s4: clamp(2.75rem, 7vw, 4.75rem);
 }
 
+/* ------------------------------------------------------------------- base */
 * { box-sizing: border-box }
 [hidden] { display: none !important }
 body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: var(--s0); line-height: 1.55;
@@ -64,154 +69,179 @@ h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; lette
 h2 { font-size: var(--s3); font-weight: 750; font-stretch: 85%; line-height: 1.05 }
 h3 { font-size: var(--s1); font-weight: 700; font-stretch: 95% }
 p { margin: 0 }
-.label { font-family: var(--f-mono); font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted) }
-.prose { max-width: 66ch }
 button, input, select { font: inherit; color: inherit }
-.num { font-variant-numeric: tabular-nums }
-
-/* masthead */
-.mast { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; justify-content: space-between;
-  padding-block: 18px 14px; border-bottom: 1px solid var(--rule) }
-.mark { font-family: var(--f-display); font-weight: 800; font-stretch: 112%; font-size: 1.125rem; letter-spacing: .02em; text-decoration: none }
-.mast nav { display: flex; flex-wrap: wrap; gap: 4px 18px; font-family: var(--f-display); font-stretch: 90%; font-size: .9375rem }
-.mast nav a { text-decoration: none; color: var(--muted) }
-.mast nav a:hover { color: var(--ink) }
-
-/* hero */
-.hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px 40px; align-items: end; padding-block: 36px 22px }
-.hero h1 { font-size: var(--s4); font-weight: 800; font-stretch: 78%; line-height: .92; letter-spacing: -.02em }
-.hero .lede { font-size: var(--s1); max-width: 56ch; margin-top: 14px }
-.cite-line { font-size: var(--s-1); color: var(--muted); max-width: 40ch; text-align: right }
-.cite-line a { color: var(--ink) }
-@media (max-width: 47.5em) { .hero { grid-template-columns: 1fr } .cite-line { text-align: left } }
-
-/* demo */
-.demo { display: grid; grid-template-columns: 18.125rem minmax(0, 1fr); border: 1px solid var(--rule); background: var(--panel) }
-@media (max-width: 56.25em) { .demo { grid-template-columns: 1fr } }
-.controls { padding: 16px; display: flex; flex-direction: column; gap: 18px; border-right: 1px solid var(--rule); min-width: 0 }
-@media (max-width: 56.25em) { .controls { border-right: 0; border-bottom: 1px solid var(--rule) } }
-fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0 }
-legend { padding: 0; margin-bottom: 8px }
-.seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--control); background: var(--paper) }
-.seg button { border: 0; background: transparent; padding: 7px 4px; font-family: var(--f-display); font-stretch: 88%; font-size: .875rem; cursor: pointer; line-height: 1.2 }
-.seg button + button { border-left: 1px solid var(--control) }
-.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper) }
-.seg button:disabled { color: var(--muted); cursor: not-allowed; text-decoration: line-through }
-.slider { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; font-size: .875rem; align-items: center }
-.slider label { font-family: var(--f-display); font-stretch: 92% }
-.slider output { font-family: var(--f-mono); font-size: .8125rem }
-.slider input { grid-column: 1 / -1; width: 100%; accent-color: var(--ink) }
-.hint { font-size: .8125rem; color: var(--muted); line-height: 1.4 }
-.btn { border: 1px solid var(--ink); background: var(--ink); color: var(--paper); padding: 10px 14px; cursor: pointer;
-  font-family: var(--f-display); font-weight: 700; font-stretch: 95%; letter-spacing: .01em }
+input[type="range"], input[type="checkbox"] { accent-color: var(--ink) }
+.prose { max-width: 66ch }
+.prose > p + p { margin-top: 12px }
+.small { font-size: var(--s-1); color: var(--muted) }
+.heading { font-family: var(--f-display); font-weight: 700; font-stretch: 92%; font-size: 1rem; line-height: 1.3 } /* legends and small titles */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.skip-link { position: absolute; left: 16px; top: 8px; z-index: 10; padding: 8px 12px; background: var(--ink); color: var(--paper);
+  font-family: var(--f-display); font-weight: 700; transform: translateY(-200%) }
+.skip-link:focus-visible { transform: none }
+.btn { display: inline-block; border: 1px solid var(--ink); background: var(--ink); color: var(--paper); padding: 10px 14px; cursor: pointer;
+  font-family: var(--f-display); font-weight: 700; font-stretch: 95%; letter-spacing: .01em; text-align: center; text-decoration: none }
+a.btn:hover { color: var(--paper); background: var(--verified); border-color: var(--verified) }
 .btn.ghost { background: transparent; color: var(--ink); font-weight: 600; padding: 6px 10px }
 .btn:disabled { opacity: .55; cursor: progress }
 .row { display: flex; flex-wrap: wrap; gap: 8px }
-.osm-box { display: flex; flex-direction: column; gap: 8px }
-.osm-box input, .osm-box select { width: 100%; padding: 6px 8px; border: 1px solid var(--control); background: var(--paper) }
-#osm-center { grid-column: 1 / -1 }
-.osm-box .row { flex-direction: column }
 
-.stage { display: flex; flex-direction: column; min-width: 0 }
-.mapwrap { position: relative; height: clamp(440px, 64vh, 700px); background: var(--mapbg); touch-action: none }
-@media (max-width: 56.25em) { .mapwrap { height: 440px } }
-canvas#map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab }
-canvas#map.hover { cursor: pointer }
-.zoom { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; border: 1px solid var(--control); background: var(--paper) }
-.zoom button { width: 34px; height: 32px; border: 0; background: transparent; cursor: pointer; font-family: var(--f-mono); font-size: 1rem }
-.zoom button + button { border-top: 1px solid var(--control) }
-.status { position: absolute; left: 10px; top: 10px; padding: 5px 9px; background: var(--paper); border: 1px solid var(--rule);
-  font-family: var(--f-mono); font-size: .75rem; max-width: calc(100% - 70px) }
-.attrib { position: absolute; right: 8px; bottom: 6px; font-size: .6875rem; color: var(--muted); background: color-mix(in srgb, var(--mapbg) 80%, transparent); padding: 1px 5px }
-.layers { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 14px; border-top: 1px solid var(--rule); font-size: .875rem }
-.layers label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-family: var(--f-display); font-stretch: 92% }
-.sw { width: 18px; height: 0; border-top: 3px solid; display: inline-block }
-.sw.dot { width: 9px; height: 9px; border: 0; border-radius: 50% }
-.sw.ring { width: 10px; height: 10px; border: 2px solid; border-radius: 50% }
-.sw.dash { border-top-style: dashed }
-.sw.road { border-color: var(--road) } .sw.damage { border-color: var(--destroyed) } .sw.trace { background: var(--trace) }
-.sw.verified { background: var(--verified) } .sw.junction { border-color: var(--junction) } .sw.final { border-color: var(--final) }
-.metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-top: 1px solid var(--rule) }
-@media (max-width: 68.75em) { .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
-@media (max-width: 30em) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
-.metric { padding: 10px 14px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); min-width: 0 }
-.metric b { display: block; font-family: var(--f-display); font-weight: 750; font-stretch: 85%; font-size: 1.625rem; line-height: 1.1; font-variant-numeric: tabular-nums }
-.metric span { font-size: .75rem; color: var(--muted); line-height: 1.3; display: block }
-.pbar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 22px; padding: 12px 14px; border-top: 1px solid var(--rule) }
-.pbar legend { grid-column: 1 / -1; float: left; width: 100%; margin-bottom: 0 }
-@media (max-width: 43.75em) { .pbar { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
-.demo-note { font-size: var(--s-1); color: var(--muted); padding-block: 10px 0 }
+/* --------------------------------------------------------------- masthead */
+.mast { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; justify-content: space-between; padding-block: 18px 14px; border-bottom: 1px solid var(--rule) }
+.mark { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-family: var(--f-display); font-weight: 800; font-stretch: 112%; font-size: 1.125rem; letter-spacing: .02em; text-decoration: none }
+.mark small { font-weight: 500; font-stretch: 100%; color: var(--muted); letter-spacing: .04em; font-size: .8125rem }
+.mast nav { display: flex; flex-wrap: wrap; gap: 4px 18px; font-family: var(--f-display); font-stretch: 90%; font-size: .9375rem }
+.mast nav a { text-decoration: none; color: var(--muted); padding-block: 2px }
+.mast nav a:hover { color: var(--ink) }
+.mast nav a[aria-current="page"] { color: var(--ink); font-weight: 700; border-bottom: 2px solid var(--ink) }
 
-/* sections */
-section.sec { padding-block: 64px 8px; border-bottom: 1px solid var(--rule) }
-section.sec:last-of-type { border-bottom: 0 }
-.sec-head { display: grid; grid-template-columns: 13.75rem minmax(0, 1fr); gap: 12px 40px; margin-bottom: 28px }
-@media (max-width: 47.5em) { .sec-head { grid-template-columns: 1fr } }
-.steps { list-style: none; padding: 0; margin: 0 0 56px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 2px solid var(--ink) }
-@media (max-width: 62.5em) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
-@media (max-width: 35em) { .steps { grid-template-columns: 1fr } }
-.steps li { padding: 16px 20px 20px 0; display: flex; flex-direction: column; gap: 8px; min-width: 0 }
-.steps .n { font-family: var(--f-mono); font-size: .8125rem; color: var(--muted) }
-.steps p { font-size: .9375rem }
-.steps .alg { font-family: var(--f-mono); font-size: .75rem; color: var(--muted) }
-.steps button { align-self: flex-start; margin-top: auto }
-
-.tables { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin-bottom: 56px }
-@media (max-width: 62.5em) { .tables { grid-template-columns: 1fr } }
-.tbl { min-width: 0; overflow-x: auto }
-.prose > p + p, .prose h2 + p { margin-top: 12px } .prose .cta { margin-top: 16px }
-.cta .btn { display: inline-block; text-decoration: none }
-.code-col { display: flex; flex-direction: column; gap: 20px; min-width: 0 }
-table { border-collapse: collapse; width: 100%; font-size: .875rem }
-caption { text-align: left; font-family: var(--f-display); font-weight: 700; font-stretch: 92%; font-size: 1rem; padding-bottom: 8px }
-th, td { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--rule); vertical-align: middle }
-th { font-family: var(--f-mono); font-weight: 500; font-size: .6875rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted) }
-td.v { font-family: var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap }
-.bar { display: block; block-size: 5px; inline-size: var(--w, 0%); background: var(--final); margin-top: 3px; min-inline-size: 2px }
-tr.grp th { font-family: var(--f-display); font-weight: 700; font-stretch: 92%; font-size: .875rem; text-transform: none; letter-spacing: 0; color: var(--ink); padding-top: 12px }
-tbody th[scope="row"] { font-family: var(--f-body); font-size: .875rem; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--ink) }
-.tblnote { font-size: .8125rem; color: var(--muted); margin-top: 8px }
-
-.dirs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; margin-bottom: 56px }
-@media (max-width: 50em) { .dirs { grid-template-columns: 1fr } }
-.dir { padding-block: 18px 22px; border-top: 1px solid var(--rule); display: flex; flex-direction: column; gap: 8px; min-width: 0 }
-.dir .q { font-size: 1rem }
-.dir .proj { font-size: .9375rem; color: var(--muted) }
-.dir .proj b { color: var(--ink); font-weight: 600 }
-.dir .refs { font-size: .8125rem; color: var(--muted) }
-.dir .fit { font-family: var(--f-mono); font-size: .6875rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted) }
-
-.code-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 40px; margin-bottom: 56px }
-@media (max-width: 50em) { .code-grid { grid-template-columns: 1fr } }
-.links { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column }
-.links li { padding-block: 10px; border-top: 1px solid var(--rule); display: flex; flex-direction: column; gap: 2px }
-.links a { font-family: var(--f-display); font-weight: 700; font-stretch: 92% }
-.links span { font-size: .875rem; color: var(--muted) }
-pre { margin: 0; padding: 14px; background: var(--panel); border: 1px solid var(--rule); overflow-x: auto; font-family: var(--f-mono); font-size: .8125rem; line-height: 1.5 }
-.copyrow { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px }
-footer { padding-block: 28px 40px; font-size: .875rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between }
-.sel { user-select: all; font-family: var(--f-mono); color: var(--ink) }
-@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important } }
+/* ------------------------------------------------------------------- hero */
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px 40px; align-items: end; padding-block: 36px 22px }
+.hero h1 { font-size: var(--s4); font-weight: 800; font-stretch: 78%; line-height: .92; letter-spacing: -.02em }
+.hero .lede { font-size: var(--s1); max-width: 56ch; margin-top: 14px }
 .author { border: 1px solid var(--rule); background: var(--panel); padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; min-width: 260px; max-width: 340px }
 .author .aname { font-family: var(--f-display); font-weight: 750; font-stretch: 92%; font-size: 1.375rem; line-height: 1.15 }
 .author .aname a { text-decoration: none }
 .author .aff { color: var(--muted); font-size: .9375rem }
 .author .role { color: var(--ink); font-weight: 600 }
-.author .contact { font-family: var(--f-mono); font-size: .8125rem; display: flex; flex-direction: column; gap: 2px; margin-top: 6px }
-.author .btn { margin-top: 12px; text-align: center; text-decoration: none }
-.author .btn:hover { color: var(--paper); background: var(--verified); border-color: var(--verified) }
-.author .small { font-size: .8125rem; color: var(--muted); margin-top: 6px }
-@media (max-width: 47.5em) { .author { max-width: none; min-width: 0 } }
-.mark small { font-weight: 500; font-stretch: 100%; color: var(--muted); letter-spacing: .04em; margin-left: 8px; font-size: .8125rem }
+.author .contact { font-size: .9375rem; display: flex; flex-direction: column; gap: 2px; margin-top: 6px }
+.author .btn { margin-top: 12px }
+.author .small { margin-top: 6px }
+@media (max-width: 47.5em) { .hero { grid-template-columns: 1fr } .author { max-width: none; min-width: 0 } }
+
+/* ------------------------------------------------------------------- demo */
+.demo { display: grid; grid-template-columns: 18.125rem minmax(0, 1fr); border: 1px solid var(--rule); background: var(--panel) }
+.controls { padding: 16px; display: flex; flex-direction: column; gap: 18px; border-right: 1px solid var(--rule); min-width: 0 }
+fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0 }
+legend { padding: 0; margin-bottom: 8px }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--control); background: var(--paper) }
+.seg.two { grid-template-columns: repeat(2, 1fr) }
+.seg button { border: 0; background: transparent; padding: 7px 4px; font-family: var(--f-display); font-stretch: 88%; font-size: .875rem; cursor: pointer; line-height: 1.2 }
+.seg button + button { border-left: 1px solid var(--control) }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper) }
+.slider { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; font-size: .875rem; align-items: center; align-content: start }
+.slider label, .slider .name { font-family: var(--f-display); font-stretch: 92% }
+.slider output { font-family: var(--f-mono); font-size: .8125rem }
+.slider input, .slider .seg { grid-column: 1 / -1; width: 100% }
+.check { display: flex; gap: 8px; align-items: flex-start; font-size: .875rem; font-family: var(--f-display); font-stretch: 92%; cursor: pointer }
+.check input { margin-top: 3px }
+.hint { font-size: .8125rem; color: var(--muted); line-height: 1.4 }
+.osm-box { display: flex; flex-direction: column; gap: 8px }
+.osm-box input, .osm-box select { width: 100%; padding: 6px 8px; border: 1px solid var(--control); background: var(--paper) }
+
+.stage { display: flex; flex-direction: column; min-width: 0 }
+.mapwrap { position: relative; height: clamp(440px, 64vh, 700px); background: var(--mapbg); touch-action: none; contain: strict }
+#map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab }
+#map.hover { cursor: pointer }
+#map.dragging { cursor: grabbing }
+.zoom { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; border: 1px solid var(--control); background: var(--paper) }
+.zoom button { width: 34px; height: 32px; border: 0; background: transparent; cursor: pointer; font-family: var(--f-mono); font-size: 1rem }
+.zoom button + button { border-top: 1px solid var(--control) }
+.status { position: absolute; left: 10px; top: 10px; padding: 5px 9px; background: var(--paper); border: 1px solid var(--rule); font-family: var(--f-mono); font-size: .75rem; max-width: calc(100% - 70px) }
+.attrib { position: absolute; right: 8px; bottom: 6px; font-size: .6875rem; color: var(--muted); background: color-mix(in srgb, var(--mapbg) 80%, transparent); padding: 1px 5px }
+.scrub { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--rule) }
+.scrub input { width: 100% }
+.scrub output { font-family: var(--f-mono); font-size: .8125rem; min-width: 14ch; text-align: right }
+.scrub .btn { min-width: 76px }
+.pbar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 22px; padding: 12px 14px; border-top: 1px solid var(--rule) }
+.pbar legend { grid-column: 1 / -1; float: left; width: 100%; margin-bottom: 0 }
+.pbar legend .hint { font-family: var(--f-body); font-weight: 400; font-stretch: 100% }
+.layers { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 14px; border-top: 1px solid var(--rule); font-size: .875rem }
+.layers label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-family: var(--f-display); font-stretch: 92% }
+
+/* legend swatches: --c is the map colour */
+.sw { width: 18px; height: 0; border-top: 3px solid var(--c); display: inline-block }
+.sw.dash { border-top-style: dashed }
+.sw.dot { width: 9px; height: 9px; border: 0; border-radius: 50%; background: var(--c) }
+.sw.ring { width: 10px; height: 10px; border: 2px solid var(--c); border-radius: 50% }
+.sw.tri { width: 0; height: 0; border: 6px solid transparent; border-top: 0; border-bottom: 10px solid var(--c) }
+.sw.x { width: 10px; height: 10px; border: 0; position: relative }
+.sw.x::before, .sw.x::after { content: ""; position: absolute; left: 4px; top: -1px; width: 2px; height: 12px; background: var(--c); transform: rotate(45deg) }
+.sw.x::after { transform: rotate(-45deg) }
+
+.metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-top: 1px solid var(--rule) }
+.metric { padding: 10px 14px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); min-width: 0 }
+.metric b { display: block; font-family: var(--f-display); font-weight: 750; font-stretch: 85%; font-size: 1.625rem; line-height: 1.1; font-variant-numeric: tabular-nums }
+.metric b.bad { color: var(--bad) }
+.metric span { font-size: .75rem; color: var(--muted); line-height: 1.3; display: block }
+.demo-note { padding-block: 10px 0; max-width: 100ch }
+
+.ledger { border-top: 1px solid var(--rule); padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0 }
+.ledger-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between }
+.chainmsg { font-size: .875rem; color: var(--muted); min-height: 1.55em; overflow-wrap: anywhere }
+.chainmsg.ok { color: #0a6746 } .chainmsg.err { color: #ad3025 } /* darker than the map colours: small text on the panel */
+.blocks { height: 240px; overflow: auto; border: 1px solid var(--rule); background: var(--paper); font-family: var(--f-mono); font-size: .75rem; contain: strict }
+.blocks > p { padding: 8px 10px; color: var(--muted) }
+.blk { border-bottom: 1px solid var(--rule) }
+.blk summary { display: grid; grid-template-columns: 6ch 6ch 4ch minmax(0, 1fr) 10ch; gap: 10px; padding: 5px 10px; cursor: pointer; list-style: none; white-space: nowrap }
+.blk summary::-webkit-details-marker { display: none }
+.blk summary span:nth-child(4) { overflow: hidden; text-overflow: ellipsis }
+.blk summary span:nth-child(odd) { color: var(--muted) }
+.blk.tampered summary { background: color-mix(in srgb, var(--bad) 12%, transparent) }
+.blk ul { margin: 0; padding: 4px 10px 8px 26px }
+.blk .meta { padding: 0 10px 8px 26px; color: var(--muted); word-break: break-all }
+
+/* --------------------------------------------------------------- sections */
+.sec { padding-block: 64px 56px; border-bottom: 1px solid var(--rule) }
+.sec:last-of-type { border-bottom: 0 }
+.sec-head { display: grid; grid-template-columns: 18.125rem minmax(0, 1fr); gap: 12px 40px; margin-bottom: 28px }
+.steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 2px solid var(--ink) }
+.steps li { padding: 16px 20px 20px 0; display: flex; flex-direction: column; gap: 8px; min-width: 0 }
+.steps p { font-size: .9375rem }
+.steps .btn { align-self: flex-start; margin-top: auto }
+
+.tables { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px }
+.tbl { min-width: 0; overflow-x: auto }
+table { border-collapse: collapse; width: 100%; font-size: .875rem }
+caption { text-align: left; padding-bottom: 8px }
+th, td { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--rule); vertical-align: middle }
+thead th { font-family: var(--f-display); font-weight: 600; font-stretch: 92%; font-size: .8125rem; color: var(--muted); vertical-align: bottom }
+tbody th { font-weight: 400 }
+tr.grp th { font-family: var(--f-display); font-weight: 700; font-stretch: 92%; padding-top: 12px }
+td.v { font-family: var(--f-mono); font-size: .8125rem; white-space: nowrap }
+.bar { display: block; block-size: 5px; inline-size: var(--w, 0%); background: var(--final); margin-top: 3px; min-inline-size: 2px }
+.bar.bad { background: var(--bad) }
+.tbl .small { margin-top: 8px }
+
+.dirs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px }
+.dir { padding-block: 18px 22px; border-top: 1px solid var(--rule); display: flex; flex-direction: column; gap: 8px; min-width: 0 }
+.dir p { font-size: .9375rem }
+.dir .small { font-size: var(--s-1) }
+
+.code-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 40px }
+.code-col { display: flex; flex-direction: column; gap: 20px; min-width: 0 }
+.links { list-style: none; padding: 0; margin: 0 }
+.links li { padding-block: 10px; border-top: 1px solid var(--rule); display: flex; flex-direction: column; gap: 2px }
+.links a { font-family: var(--f-display); font-weight: 700; font-stretch: 92% }
+.links span { font-size: .875rem; color: var(--muted) }
+pre { margin: 0; padding: 14px; background: var(--panel); border: 1px solid var(--rule); overflow-x: auto; font-family: var(--f-mono); font-size: .8125rem; line-height: 1.5 }
+code { font-family: var(--f-mono) }
+.copyrow { display: flex; align-items: center; margin-bottom: 6px; gap: 8px }
+.copyrow .heading { margin-right: auto }
+footer { padding-block: 28px 40px; font-size: .875rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between }
 footer a { color: var(--ink) }
-.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
-.skip-link { position: absolute; left: 16px; top: 8px; z-index: 10; padding: 8px 12px; background: var(--ink); color: var(--paper);
-  font-family: var(--f-display); font-weight: 700; transform: translateY(-200%) }
-.skip-link:focus-visible { transform: none }
+
+/* ---------------------------------------------------------- narrow screens */
+@media (max-width: 68.75em) { .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
+@media (max-width: 62.5em) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)) } .tables { grid-template-columns: 1fr } }
+@media (max-width: 56.25em) {
+  .demo { grid-template-columns: 1fr }
+  .controls { border-right: 0; border-bottom: 1px solid var(--rule) }
+  .mapwrap { height: 440px }
+  .sec-head, .dirs, .code-grid { grid-template-columns: 1fr }
+}
+@media (max-width: 43.75em) { .pbar { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+@media (max-width: 35em) {
+  .steps { grid-template-columns: 1fr }
+  .blk summary { grid-template-columns: 5ch 5ch minmax(0, 1fr) 9ch } .blk summary span:nth-child(3) { display: none }
+}
+@media (max-width: 30em) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+
 @media (forced-colors: active) {
   /* the legend colours carry meaning: they must match the map */
-  .sw { forced-color-adjust: none }
+  .sw, .sw::before, .sw::after { forced-color-adjust: none }
   .seg button[aria-pressed="true"] { outline: 3px solid CanvasText; outline-offset: -5px }
+  .mast nav a[aria-current="page"] { border-bottom-color: CanvasText }
   .bar { background: CanvasText }
 }
 </style>
@@ -219,22 +249,20 @@ footer a { color: var(--ink) }
 <body>
 <a class="skip-link" href="#content">Skip to main content</a>
 <div class="wrap">
-  <header class="mast">
-    <a class="mark" href="#top" id="top">CROWDSENSING LAB<small>University of Houston</small></a>
-    <nav aria-label="Sections">
-      <a href="#demo">Demo</a><a href="#method">Method</a><a href="#results">Results</a><a href="#directions">Research directions</a><a href="#code">Code &amp; data</a><a href="https://link.springer.com/article/10.1007/s10707-026-00567-1">Paper</a><a href="deimosbc/">DEIMOSBC</a><a href="#contact">Contact</a>
+  <header class="mast" id="top">
+    <a class="mark" href="./">CROWDSENSING LAB<small>University of Houston</small></a>
+    <nav aria-label="Main">
+      <a href="./" aria-current="page">Proteus</a><a href="deimosbc/">DEIMOSBC</a><a href="#demo">Demo</a><a href="#method">Method</a><a href="#results">Results</a><a href="#directions">Research directions</a><a href="#code">Code</a><a href="https://link.springer.com/article/10.1007/s10707-026-00567-1">Paper</a><a href="#contact">Contact</a>
     </nav>
   </header>
 
   <main id="content">
   <div class="hero">
     <div>
-      <p class="label">Crowdsensed mapping after disasters</p>
       <h1>Proteus</h1>
-      <p class="lede">After a disaster, volunteers walk the area with their phones. Proteus checks every GPS fix against the other volunteers and the pre-disaster map, and keeps only the roads that people could actually travel.</p>
+      <p class="lede">After a disaster, volunteers walk the area while their phones record GPS. Proteus compares their traces with each other and with the map from before the disaster, and keeps the roads that several volunteers confirm are still passable.</p>
     </div>
-    <aside class="author" aria-label="Researcher">
-      <p class="label">Research by</p>
+    <aside class="author" aria-label="Author">
       <p class="aname"><a href="https://raunaksarbajna.com/">Raunak Sarbajna</a></p>
       <p class="aff"><span class="role">Professor of Practice</span><br>Department of Computer Science, University of Houston</p>
       <p class="contact"><a href="mailto:rsarbajna@uh.edu">rsarbajna@uh.edu</a><a href="https://raunaksarbajna.com/">raunaksarbajna.com</a></p>
@@ -244,29 +272,27 @@ footer a { color: var(--ink) }
   </div>
 
   <section id="demo" aria-labelledby="demo-title">
-    <h2 id="demo-title" class="visually-hidden">Live demo</h2>
+    <h2 id="demo-title" class="visually-hidden">Demo</h2>
     <div class="demo">
       <form class="controls" id="controls">
         <fieldset>
-          <legend class="label">Area</legend>
+          <legend class="heading">Area</legend>
           <div class="seg" role="group" aria-label="Area">
             <button type="button" id="area-grid" aria-pressed="true">Street grid</button>
             <button type="button" id="area-uh" aria-pressed="false">UH campus</button>
             <button type="button" id="area-osm" aria-pressed="false">Any area</button>
           </div>
           <div class="osm-box" id="osm-box" hidden>
-            <div class="slider"><label for="osm-center">Centre (lat, lon)</label><input id="osm-center" value="29.7604, -95.3698" inputmode="decimal" autocomplete="off" spellcheck="false"></div>
-            <div class="row">
-              <select id="osm-mode" aria-label="Network type"><option value="drive">Roads (drive)</option><option value="walk">Paths (walk)</option></select>
-              <select id="osm-size" aria-label="Area size"><option value="400">800 m square</option><option value="600" selected>1.2 km square</option><option value="800">1.6 km square</option></select>
-            </div>
+            <div class="slider"><label for="osm-center">Centre (latitude, longitude)</label><input id="osm-center" value="29.7604, -95.3698" autocomplete="off" spellcheck="false"></div>
+            <select id="osm-mode" aria-label="Network type"><option value="drive">Roads (drive)</option><option value="walk">Paths (walk)</option></select>
+            <select id="osm-size" aria-label="Area size"><option value="400">800 m square</option><option value="600" selected>1.2 km square</option><option value="800">1.6 km square</option></select>
             <button type="button" class="btn ghost" id="osm-load">Load from OpenStreetMap</button>
           </div>
-          <p class="hint" id="area-hint">A downtown-style street grid, rotated like central Houston.</p>
+          <p class="hint" id="area-hint">A street grid rotated like downtown Houston. Blocks are 110 m long.</p>
         </fieldset>
 
         <fieldset>
-          <legend class="label">The disaster</legend>
+          <legend class="heading">The disaster</legend>
           <div class="slider"><label for="damage">Roads destroyed</label><output id="damage-o" for="damage">10%</output>
             <input type="range" id="damage" min="0" max="35" step="1" value="10"></div>
           <div class="row"><button type="button" class="btn ghost" id="reshuffle">New damage pattern</button></div>
@@ -274,27 +300,26 @@ footer a { color: var(--ink) }
         </fieldset>
 
         <fieldset>
-          <legend class="label">Volunteers</legend>
-          <div class="slider"><label for="agents">Volunteers</label><output id="agents-o" for="agents">16</output>
+          <legend class="heading">Volunteers</legend>
+          <div class="slider"><label for="agents">Number of volunteers</label><output id="agents-o" for="agents">16</output>
             <input type="range" id="agents" min="4" max="40" step="1" value="16"></div>
-          <div class="slider"><label for="steps">Time walking (blocks each)</label><output id="steps-o" for="steps">300</output>
+          <div class="slider"><label for="steps">Blocks walked by each</label><output id="steps-o" for="steps">300</output>
             <input type="range" id="steps" min="50" max="800" step="10" value="300"></div>
           <div class="slider"><label for="sigma">GPS noise σ</label><output id="sigma-o" for="sigma">3 m</output>
             <input type="range" id="sigma" min="0.5" max="10" step="0.5" value="3"></div>
           <button type="button" class="btn" id="run">Send volunteers</button>
         </fieldset>
-
       </form>
 
       <div class="stage">
         <div class="mapwrap" id="mapwrap">
-          <canvas id="map" aria-label="Map of the road network, volunteer traces and the reconstructed map" aria-describedby="metrics" role="img"></canvas>
-          <div class="status" id="status">Loading…</div>
+          <canvas id="map" role="img" aria-label="Map of the road network, the volunteers' traces and the map that Proteus builds from them" aria-describedby="metrics"></canvas>
+          <div class="status" id="status">Loading the demo…</div>
           <div class="zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button><button type="button" id="zfit" aria-label="Fit map">⤢</button></div>
           <div class="attrib" id="attrib"></div>
         </div>
         <fieldset class="pbar" form="controls">
-          <legend class="label">Proteus settings | changes re-run Proteus on the same traces</legend>
+          <legend class="heading">Proteus settings <span class="hint">These apply to the same traces, so no new walk is needed.</span></legend>
           <div class="slider"><label for="theta">Distance threshold θ</label><output id="theta-o" for="theta">10 m</output>
             <input type="range" id="theta" min="4" max="25" step="1" value="10"></div>
           <div class="slider"><label for="k">Other volunteers needed (n<sub>p</sub> ≥)</label><output id="k-o" for="k">3</output>
@@ -303,80 +328,145 @@ footer a { color: var(--ink) }
             <input type="range" id="omega" min="3" max="40" step="1" value="15"></div>
           <div class="slider"><label for="l">Sub-edge length l</label><output id="l-o" for="l">20 m</output>
             <input type="range" id="l" min="10" max="50" step="1" value="20"></div>
-          
         </fieldset>
         <div class="layers" id="layers" role="group" aria-label="Map layers">
-          <label><input type="checkbox" id="L-map" checked> <span class="sw road"></span>Pre-disaster map</label>
-          <label><input type="checkbox" id="L-damage" checked> <span class="sw dash damage"></span>Destroyed roads</label>
-          <label><input type="checkbox" id="L-traces" checked> <span class="sw dot trace"></span>GPS fixes</label>
-          <label><input type="checkbox" id="L-verified" checked> <span class="sw dot verified"></span>Verified fixes</label>
-          <label><input type="checkbox" id="L-junctions" checked> <span class="sw ring junction"></span>Detected intersections</label>
-          <label><input type="checkbox" id="L-final" checked> <span class="sw final"></span>Proteus map</label>
+          <label><input type="checkbox" id="L-map" checked> <span class="sw" style="--c: var(--road)"></span>Pre-disaster map</label>
+          <label><input type="checkbox" id="L-damage" checked> <span class="sw dash" style="--c: var(--blocked)"></span>Destroyed roads</label>
+          <label><input type="checkbox" id="L-traces" checked> <span class="sw dot" style="--c: var(--trace)"></span>GPS fixes</label>
+          <label><input type="checkbox" id="L-verified" checked> <span class="sw dot" style="--c: var(--verified)"></span>Verified fixes</label>
+          <label><input type="checkbox" id="L-junctions" checked> <span class="sw ring" style="--c: var(--junction)"></span>Detected intersections</label>
+          <label><input type="checkbox" id="L-final" checked> <span class="sw" style="--c: var(--final)"></span>Proteus map</label>
         </div>
         <p id="announce" class="visually-hidden" aria-live="polite"></p>
         <div class="metrics" id="metrics" role="group" aria-label="Results of this run">
-          <div class="metric"><b id="m-cov">–</b><span>of junctions reached by ≥ 3 volunteers</span></div>
-          <div class="metric"><b id="m-ver">–</b><span>of GPS fixes verified</span></div>
-          <div class="metric"><b id="m-rec">–</b><span>of passable roads recovered</span></div>
-          <div class="metric"><b id="m-pre">–</b><span>of the Proteus map is passable</span></div>
-          <div class="metric"><b id="m-del">–</b><span>of destroyed roads removed</span></div>
-          <div class="metric"><b id="m-jn">–</b><span>intersections detected</span></div>
+          <div class="metric"><b id="m-cov">&nbsp;</b><span>of map points visited by at least 3 volunteers</span></div>
+          <div class="metric"><b id="m-ver">&nbsp;</b><span>of GPS fixes verified</span></div>
+          <div class="metric"><b id="m-rec">&nbsp;</b><span>of passable roads recovered</span></div>
+          <div class="metric"><b id="m-pre">&nbsp;</b><span>of the Proteus map is passable</span></div>
+          <div class="metric"><b id="m-del">&nbsp;</b><span>of destroyed roads removed</span></div>
+          <div class="metric"><b id="m-jn">&nbsp;</b><span>intersections detected</span></div>
         </div>
       </div>
     </div>
-    <p class="demo-note" id="demo-note">Everything runs in your browser: a JavaScript port of the reference implementation simulates the volunteers, then runs point-wise verification, intersection detection and map combination.</p>
+    <p class="demo-note small">The volunteers and their GPS noise are simulated. Verification, intersection detection and map combination follow the Python implementation and give the same verified fixes, roads and intersection counts on identical traces. The simulated volunteers record without breaks, so the collection periods of movement rule 1 are left out.</p>
   </section>
 
-  <section class="sec" id="method">
+  <section class="sec" id="method" aria-labelledby="method-title">
     <div class="sec-head">
-      <p class="label">Method</p>
-      <div class="prose"><h2>Four stages from noisy traces to a usable map</h2>
-        <p>Crowdsensed data is inconsistent: phones are noisy, volunteers wander, and two roads can look connected when they cross at different levels. Proteus never trusts a single trace. Each stage below can be shown on the map above.</p></div>
+      <h2 id="method-title">Method</h2>
+      <div class="prose"><p>GPS traces from volunteers are inconsistent. Phones are noisy, people wander, and two roads that cross at different levels can look connected. Proteus therefore never relies on a single trace. It works in four stages, and each button below shows one of them on the map.</p></div>
     </div>
     <ol class="steps">
-      <li><span class="n">1 | Collect</span><h3>Send volunteers out with rules</h3>
-        <p>The area is divided into cells and volunteers are spread across them. They stay inside their box, keep to the centre of the road, and circle every intersection before choosing an exit.</p>
-        <span class="alg">Algorithm 1 | movement rules 1–4</span>
+      <li><h3>1. Send out volunteers</h3>
+        <p>The area is divided into cells and the volunteers are spread across them. They stay inside their own box, keep to the centre of the road, and circle every intersection before choosing an exit.</p>
+        <p class="small">Algorithm 1, movement rules 1 to 4</p>
         <button type="button" class="btn ghost" data-show="traces">Show GPS fixes</button></li>
-      <li><span class="n">2 | Verify</span><h3>Keep only confirmed points</h3>
-        <p>A GPS fix counts only if at least three other volunteers recorded a fix within θ of it, and it lies within θ of a pre-disaster road. Runs of verified fixes become verified edges.</p>
-        <span class="alg">Algorithm 2</span>
+      <li><h3>2. Verify GPS fixes</h3>
+        <p>A fix counts only if at least three other volunteers recorded a fix within θ of it and it lies within θ of a pre-disaster road. Consecutive verified fixes form verified edges.</p>
+        <p class="small">Algorithm 2</p>
         <button type="button" class="btn ghost" data-show="verified">Show verified fixes</button></li>
-      <li><span class="n">3 | Connect</span><h3>Find the real intersections</h3>
-        <p>Circling an intersection leaves a small loop in the combined traces. Proteus looks for those loops and collapses each into one junction, so crossings without a loop, like a footbridge over a road, stay separate.</p>
-        <span class="alg">Algorithms 3–4</span>
+      <li><h3>3. Find intersections</h3>
+        <p>Circling an intersection leaves a small loop in the combined traces. Proteus finds these loops and collapses each one into a junction. Crossings without a loop, such as a footbridge over a road, stay separate.</p>
+        <p class="small">Algorithms 3 and 4</p>
         <button type="button" class="btn ghost" data-show="junctions">Show intersections</button></li>
-      <li><span class="n">4 | Combine</span><h3>Confirm the pre-disaster map piece by piece</h3>
-        <p>The old map is cut into short sub-edges. A sub-edge stays only if at least two verified edges agree with it: aligned within ω and overlapping for most of their length.</p>
-        <span class="alg">Algorithms 5–6</span>
+      <li><h3>4. Combine with the old map</h3>
+        <p>The pre-disaster map is cut into short sub-edges. A sub-edge stays only if at least two verified edges agree with it. A verified edge agrees when it is aligned within ω and at least half of it lies within θ of the sub-edge.</p>
+        <p class="small">Algorithms 5 and 6</p>
         <button type="button" class="btn ghost" data-show="final">Show the Proteus map</button></li>
     </ol>
   </section>
 
-  <section class="sec" id="results">
+  <section class="sec" id="results" aria-labelledby="results-title">
     <div class="sec-head">
-      <p class="label">Results</p>
-      <div class="prose"><h2>Tested on two very different parts of Houston</h2>
-        <p>The paper evaluates Proteus with an agent-based simulation on Downtown Houston, a regular street grid, and the University of Houston campus, a network of curving footpaths. The “x-edge” models need x volunteers to confirm each edge. Three confirmations are the practical minimum; two leave large gaps.</p></div>
+      <h2 id="results-title">Results</h2>
+      <div class="prose"><p>In the paper we evaluate Proteus with an agent-based simulation of two parts of Houston: Downtown, a regular street grid, and the University of Houston campus, a network of curving footpaths. In the 2-edge, 3-edge and 5-edge models, that many volunteers have to confirm each edge. Three is the practical minimum, because the 2-edge model reproduces less than 41% of the edges in either area.</p></div>
     </div>
-    <div class="tables" id="tables"></div>
+    <div class="tables">
+      <div class="tbl" role="region" tabindex="0" aria-labelledby="t-verify">
+        <table>
+          <caption id="t-verify" class="heading">Edge verification</caption>
+          <thead><tr><th scope="col">Model</th><th scope="col">Input</th><th scope="col">Verified</th><th scope="col">Accuracy</th></tr></thead>
+          <tbody>
+            <tr class="grp"><th scope="rowgroup" colspan="4">University of Houston campus</th></tr>
+            <tr><th scope="row">2-edge</th><td class="v">900</td><td class="v">340</td><td class="v">35.2%<span class="bar" style="--w: 35.2%"></span></td></tr>
+            <tr><th scope="row">3-edge</th><td class="v">900</td><td class="v">764</td><td class="v">90.1%<span class="bar" style="--w: 90.1%"></span></td></tr>
+            <tr><th scope="row">5-edge</th><td class="v">900</td><td class="v">755</td><td class="v">89.5%<span class="bar" style="--w: 89.5%"></span></td></tr>
+          </tbody>
+          <tbody>
+            <tr class="grp"><th scope="rowgroup" colspan="4">Downtown Houston</th></tr>
+            <tr><th scope="row">2-edge</th><td class="v">6,466</td><td class="v">2,311</td><td class="v">40.8%<span class="bar" style="--w: 40.8%"></span></td></tr>
+            <tr><th scope="row">3-edge</th><td class="v">6,466</td><td class="v">5,172</td><td class="v">85.6%<span class="bar" style="--w: 85.6%"></span></td></tr>
+            <tr><th scope="row">5-edge</th><td class="v">6,466</td><td class="v">5,440</td><td class="v">92.8%<span class="bar" style="--w: 92.8%"></span></td></tr>
+          </tbody>
+        </table>
+        <p class="small">Share of ground-truth edges reproduced (Table 2).</p>
+      </div>
+      <div class="tbl" role="region" tabindex="0" aria-labelledby="t-combine">
+        <table>
+          <caption id="t-combine" class="heading">Path combination</caption>
+          <thead><tr><th scope="col">Model</th><th scope="col">Input edges</th><th scope="col">Similarity</th></tr></thead>
+          <tbody>
+            <tr class="grp"><th scope="rowgroup" colspan="3">University of Houston campus</th></tr>
+            <tr><th scope="row">2-edge</th><td class="v">340</td><td class="v">24.8%<span class="bar" style="--w: 24.8%"></span></td></tr>
+            <tr><th scope="row">3-edge</th><td class="v">764</td><td class="v">64.5%<span class="bar" style="--w: 64.5%"></span></td></tr>
+            <tr><th scope="row">5-edge</th><td class="v">755</td><td class="v">65.1%<span class="bar" style="--w: 65.1%"></span></td></tr>
+          </tbody>
+          <tbody>
+            <tr class="grp"><th scope="rowgroup" colspan="3">Downtown Houston</th></tr>
+            <tr><th scope="row">2-edge</th><td class="v">2,311</td><td class="v">40.4%<span class="bar" style="--w: 40.4%"></span></td></tr>
+            <tr><th scope="row">3-edge</th><td class="v">5,172</td><td class="v">82.3%<span class="bar" style="--w: 82.3%"></span></td></tr>
+            <tr><th scope="row">5-edge</th><td class="v">5,440</td><td class="v">87.1%<span class="bar" style="--w: 87.1%"></span></td></tr>
+          </tbody>
+        </table>
+        <p class="small">Graph-edit-distance similarity of the combined map to the ground truth (Table 4).</p>
+      </div>
+      <div class="tbl" role="region" tabindex="0" aria-labelledby="t-deploy">
+        <table>
+          <caption id="t-deploy" class="heading">Volunteer deployment</caption>
+          <thead><tr><th scope="col">Area</th><th scope="col">Quadrants</th><th scope="col">Whole map</th><th scope="col">Random</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">University of Houston campus</th><td class="v"><b>1,400</b></td><td class="v">5,600</td><td class="v">6,100</td></tr>
+            <tr><th scope="row">Downtown Houston</th><td class="v"><b>28,000</b></td><td class="v">65,000</td><td class="v">59,000</td></tr>
+          </tbody>
+        </table>
+        <p class="small">Time steps until three volunteers have visited every node, 3-edge model (Table 5). Deployment by quadrant covers both areas fastest.</p>
+      </div>
+    </div>
   </section>
 
-  <section class="sec" id="directions">
+  <section class="sec" id="directions" aria-labelledby="directions-title">
     <div class="sec-head">
-      <p class="label">Research directions</p>
-      <div class="prose"><h2>Do you want to work on this type of problem?</h2>
-        <p>Then contact me at <a href="mailto:rsarbajna@uh.edu">rsarbajna@uh.edu</a>. Proteus has so far been tested in simulation, and the projects below move it toward real deployments. Each one starts from code that already exists in the repository.</p>
-        <p class="cta"><a class="btn" href="mailto:rsarbajna@uh.edu?subject=Crowdsensing%20Lab%20research">Contact Raunak Sarbajna</a></p></div>
+      <h2 id="directions-title">Research directions</h2>
+      <div class="prose"><p>If you want to work on this type of problem, contact me at <a href="mailto:rsarbajna@uh.edu">rsarbajna@uh.edu</a>. Proteus has so far been tested in simulation. The projects below move it toward real deployments, and each one starts from code that is already in the repository.</p><p><a class="btn" href="mailto:rsarbajna@uh.edu?subject=Crowdsensing%20Lab%20research">Contact Raunak Sarbajna</a></p></div>
     </div>
-    <div class="dirs" id="dirs"></div>
+    <div class="dirs">
+      <article class="dir"><h3>Field trials with real phones</h3>
+        <p>Proteus has only been tested with simulated GPS noise. In a 2023 smartphone study, the error in the measured distance to each satellite had a standard deviation of about 7 m on the L1 band and 2 m on the L5 band, and it was larger in suburban areas.</p>
+        <p><b>Starter project.</b> Collect traces on the UH campus, fit an error model to them, and re-tune θ and the n<sub>p</sub> ≥ 3 rule.</p>
+        <p class="small">Good first project, needs IRB approval. See <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9921678">Hu, Yi and Bisnath, Sensors 2023</a>.</p></article>
+      <article class="dir"><h3>Learned map inference</h3>
+        <p>Diffusion models can now build road graphs directly from raw trajectories, and they cope better than earlier methods with sparse data and flyovers. Flyovers are the kind of overlap that Proteus separates by having volunteers circle intersections.</p>
+        <p><b>Starter project.</b> Benchmark Proteus against a learned model on the same traces. Then let the model propose roads and let Proteus confirm them.</p>
+        <p class="small">Machine learning. See <a href="https://www.ijcai.org/proceedings/2025/702">Wang et al., IJCAI 2025</a>.</p></article>
+      <article class="dir"><h3>Combining traces with drone and satellite imagery</h3>
+        <p>Imagery gives evidence that does not depend on the volunteers. A recent drone benchmark labels road damage across ten federally declared disasters, and its authors found that misaligned road lines cost models 5.6% Macro IoU on average.</p>
+        <p><b>Starter project.</b> Count a “passable” label from imagery as one of the two agreeing edges that Algorithm 6 needs, and use imagery to decide where volunteers go first.</p>
+        <p class="small">Computer vision. See <a href="https://arxiv.org/abs/2512.12128v1">Manzini et al., 2025</a> | <a href="https://research.itu.edu.tr/en/publications/ai-powered-road-network-prediction-with-fused-low-resolution-sate/">Gengec et al., 2024</a>.</p></article>
+      <article class="dir"><h3>Assigning volunteers during collection</h3>
+        <p>Algorithm 1 assigns volunteers once, and the roads they reach limit how much of the map can be verified. In a study of emergency crowdsensing with people, drones and ground vehicles, multi-agent reinforcement learning raised task completion by about 18% on average.</p>
+        <p><b>Starter project.</b> Re-route volunteers toward unverified roads during collection and compare the coverage time with Table 5. A disaster population simulator such as RESPOND could be the test bed.</p>
+        <p class="small">Reinforcement learning, simulation. See <a href="https://arxiv.org/abs/2505.06997v1">Lu et al., 2025</a> | <a href="https://arxiv.org/pdf/2612.06788">Sultimov et al., RESPOND</a>.</p></article>
+      <article class="dir"><h3>Trust, attacks and privacy</h3>
+        <p>Proteus assumes that every volunteer is honest, and it collects detailed location histories during a crisis. Reputation-based truth discovery addresses the first problem, and metric differential privacy addresses the second.</p>
+        <p><b>Starter project.</b> Add spoofed or colluding traces, weight n<sub>p</sub> by reputation, and measure how much accuracy the privacy noise costs.</p>
+        <p class="small">Security. See <a href="https://arxiv.org/abs/2405.18725">Li et al., 2024</a> | <a href="https://arxiv.org/pdf/2502.08970">a 2025 survey of metric differential privacy</a>.</p></article>
+    </div>
   </section>
 
-  <section class="sec" id="code">
+  <section class="sec" id="code" aria-labelledby="code-title">
     <div class="sec-head">
-      <p class="label">Code &amp; data</p>
-      <div class="prose"><h2>Reference implementation and published data</h2>
-        <p>The Python package implements Algorithms 1–6, the volunteer simulator and every experiment in the paper. It runs on real GPS traces as well as simulated ones.</p></div>
+      <h2 id="code-title">Code and data</h2>
+      <div class="prose"><p>The Python package implements Algorithms 1 to 6, the volunteer simulator and every experiment in the paper. It runs on real GPS traces as well as simulated ones.</p></div>
     </div>
     <div class="code-grid">
       <ul class="links">
@@ -385,12 +475,13 @@ footer a { color: var(--ink) }
         <li><a href="https://link.springer.com/article/10.1007/s10707-026-00567-1">The paper</a><span>GeoInformatica 30:7 (2026), doi:10.1007/s10707-026-00567-1</span></li>
       </ul>
       <div class="code-col">
-        <div><div class="copyrow"><span class="label" id="cmd-label">Run it</span><button type="button" class="btn ghost" data-copy="cmd" aria-describedby="cmd-label">Copy</button></div>
+        <div><div class="copyrow"><span class="heading" id="cmd-label">Run it</span><span class="small" role="status"></span><button type="button" class="btn ghost" data-copy="cmd">Copy commands</button></div>
 <pre role="region" tabindex="0" aria-labelledby="cmd-label"><code id="cmd">git clone https://github.com/RaunakDune/proteus-implementation
 cd proteus-implementation &amp;&amp; pip install -e ".[analysis]"
 proteus simulate --grid 6,6,100 --agents 24 --steps 1000 --out sim/
+# with your own map and traces:
 proteus run --map premap.csv --traces traces.csv --out out/</code></pre></div>
-        <div><div class="copyrow"><span class="label" id="bib-label">Cite</span><button type="button" class="btn ghost" data-copy="bib">Copy BibTeX</button></div>
+        <div><div class="copyrow"><span class="heading" id="bib-label">Cite it</span><span class="small" role="status"></span><button type="button" class="btn ghost" data-copy="bib">Copy BibTeX</button></div>
 <pre role="region" tabindex="0" aria-labelledby="bib-label"><code id="bib">@article{sarbajna2026proteus,
   title   = {Proteus: A system for combining paths collected using crowdsensing},
   author  = {Sarbajna, Raunak and Eick, Christoph F. and Ni, Jianyuan},
@@ -403,14 +494,12 @@ proteus run --map premap.csv --traces traces.csv --out out/</code></pre></div>
       </div>
     </div>
   </section>
-
   </main>
 
   <footer id="contact">
     <span>Crowdsensing Lab | <a href="https://raunaksarbajna.com/">Raunak Sarbajna</a>, University of Houston | <a href="mailto:rsarbajna@uh.edu">rsarbajna@uh.edu</a> | <a href="https://link.springer.com/article/10.1007/s10707-026-00567-1">Paper</a> | <a href="https://github.com/RaunakDune/proteus-implementation">Code</a> | <a href="deimosbc/">DEIMOSBC</a></span>
-    <span id="foot-attrib">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, streets via <a href="https://openfreemap.org/">OpenFreeMap</a> and <a href="https://openmaptiles.org/">OpenMapTiles</a>. UH campus network from ProteusData.</span>
+    <span>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, streets via <a href="https://openfreemap.org/">OpenFreeMap</a> and <a href="https://openmaptiles.org/">OpenMapTiles</a>. UH campus network from <a href="https://github.com/UH-DAIS/ProteusData">ProteusData</a>.</span>
   </footer>
 </div>
-
 </body>
 </html>
